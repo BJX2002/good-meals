@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 525 280" fill="none" stroke="#214b37" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
+<!-- The original B's Kitchen rice bowl, framed as a photo. -->
+<ellipse cx="250" cy="242" rx="203" ry="15" fill="#c6deb9" stroke="none"/>
+<g stroke="#609675" stroke-width="5.5"><path d="M122 81V61q0-13 13-13h24m202 0h18q13 0 13 13v20M122 209v16q0 13 13 13h24m233-29v16q0 13-13 13h-18"/></g>
+<g transform="translate(12 30)">
+<path fill="#f9b94e" d="M250 119 391 -8q8-5 10 7L260 129ZM265 130 429 28q10-4 9 8L272 143Z"/>
+<path fill="#fffdf1" d="M129 124Q112 98 142 88Q136 65 171 65Q184 35 214 53Q241 21 270 54Q305 42 310 73Q346 72 340 104Q360 115 332 137Z"/>
+<g stroke-width="3" stroke="#78805b"><path d="M172 90l6-4m31-12l-2-5m73 11l7 4m25 12l-4 4m-39 16l4 3m-34-47 6-2m-23 38-3-4"/></g>
+<path fill="#2b8159" d="M120 112Q101 103 99 117Q103 181 197 198L196 208H269L268 198Q347 178 357 111Q359 103 341 108Q222 130 120 112Z"/>
+<path d="M112 130Q206 157 343 128" stroke="#f7ce61" stroke-width="5"/>
+<g fill="#fff7d9" stroke="none"><ellipse cx="200" cy="159" rx="3.6" ry="6.4"/><ellipse cx="257" cy="159" rx="3.6" ry="6.4"/><ellipse cx="186" cy="168" rx="8" ry="4" fill="#fb9b79"/><ellipse cx="271" cy="168" rx="8" ry="4" fill="#fb9b79"/></g><path stroke="#fff7d9" d="M219 165q9 12 18 0"/>
+<g transform="translate(-3 4) rotate(-10 95 171)">
+<path fill="#f47955" d="M95 151C43 119 28 205 84 204C131 218 154 130 95 151Z"/><path fill="#80ae51" d="m90 149-19-10 18 2 6-14 5 14 19 1-19 9-7 13Z"/>
+<path d="M65 165l-3 7" stroke="#ffdfc1" stroke-width="6"/></g>
+<g transform="translate(12 9) rotate(7 390 155)">
+<path fill="#bad760" d="m353 143-10 53 27 10 27-60-17-9-13 20 2-31Z"/><path fill="#72af58" d="M350 158Q311 147 338 120Q327 95 362 96Q385 73 401 105Q434 116 411 142Q406 165 378 152Q362 171 350 158Z"/>
+<path d="M350 119q8-10 17-6m12 16q7-8 13 1" stroke="#bfd974" stroke-width="4.5"/></g>
+<path fill="#ffce57" stroke-width="3" d="m66 47 6 16 16 5-16 6-6 15-6-15-16-6 16-5Z"/>
+<path d="M128 65l-10-12m24-1-1-12m310 75 12-9m-7 26 16 3" stroke-width="4.5"/>
+</g>
+<path d="M224 54q-13-10-2-21m26 15q-14-12 1-29m22 36q-11-8 0-24" stroke="#699572" stroke-width="4.8"/>
+<path d="m479 60 4 12 12 4-12 4-4 13-5-13-12-4 12-4Z" fill="#ffcd52" stroke-width="3"/>
+<path fill="#9ac96d" d="M23 181q-12-26 13-38 13 30-13 38Zm2 3q1-24 25-19-3 20-25 19Z" stroke-width="3"/>
+<g fill="#f8b647" stroke="none"><circle cx="54" cy="123" r="4.5"/><circle cx="326" cy="43" r="5"/><circle cx="462" cy="209" r="5"/></g>
+</svg>

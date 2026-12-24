@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fafaf6">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta property="og:title" content="好好吃饭 · B’s Kitchen">
+  <meta property="og:description" content="拍饭菜，扫营养表，记下这一餐。无需登录，照片留在本机。">
+  <meta name="description" content="好好吃饭 · B’s Kitchen。挑一份喜欢的便当，拍照记录饭菜或营养表。日记留在自己的浏览器里。">
+  <title>好好吃饭 · B’s Kitchen</title>
+  <link rel="stylesheet" href="main.css">
+  <link rel="stylesheet" href="scan.css">
+  <link rel="icon" href="bowl.svg" type="image/svg+xml">
+</head>
+<body>
+  <div id="warn" role="status" hidden></div>
+  <header class="top">
+    <a class="logo" href="#menu" aria-label="好好吃饭，回到菜单"><img src="bowl.svg" width="46" height="46" alt=""><span>好好吃饭<small>B’s Kitchen</small></span></a>
+    <nav id="nav" aria-label="主导航"></nav>
+    <button class="dark add-dish" onclick="edit()"><svg class="ico" aria-hidden="true"><use href="#plus"/></svg>添加新菜</button>
+  </header>
+  <main>
+    <section id="hero" class="hero">
+      <div class="intro">
+        <h1>今天吃了<span>什么<svg viewBox="0 0 122 14" aria-hidden="true"><path d="M3 11Q58 -1 119 7" stroke="#ffbf42" stroke-linecap="round" stroke-width="6" fill="none"/></svg></span>？</h1>
+        <p>拍饭菜、扫营养表，核对份量后记到日记里。</p>
+        <div class="actions">
+          <button class="dark" onclick="openScan('plate')"><svg class="ico" aria-hidden="true"><use href="#camera"/></svg>拍照记一餐</button>
+          <button class="sun" onclick="openScan('label')"><svg class="ico" aria-hidden="true"><use href="#scan"/></svg>扫营养表</button>
+        </div>
+      </div>
+      <img class="art" src="table.svg" draggable="false" alt="">
+    </section>
+    <section id="content"></section>
+    <footer><span><svg class="ico" aria-hidden="true"><use href="#lock"/></svg>日记仅保存在当前浏览器</span><button onclick="about()">估算与隐私说明</button></footer>
+  </main>
+  <dialog id="modal" aria-labelledby="modalTitle"></dialog>
+  <dialog id="scanDialog" aria-labelledby="scanTitle"></dialog>
+  <dialog id="viewer" aria-label="查看照片"></dialog>
+  <div id="toast" role="status" hidden></div>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+      <symbol id="camera" viewBox="0 0 24 24"><path d="M8 5.5 9.4 3.5h5.2L16 5.5h3.4a2.6 2.6 0 0 1 2.6 2.6v9.3a2.6 2.6 0 0 1-2.6 2.6H4.6A2.6 2.6 0 0 1 2 17.4V8.1a2.6 2.6 0 0 1 2.6-2.6Z"/><circle cx="12" cy="12.5" r="4.1"/><path d="M18.6 8.7h.1"/></symbol>
+      <symbol id="scan" viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3m-8 0H5a2 2 0 0 1-2-2v-3M7 8h10M7 12h10M7 16h6"/></symbol>
+      <symbol id="food" viewBox="0 0 24 24"><path d="M2 11h20c-.7 6.2-4.7 9-10 9s-9.3-2.8-10-9Zm7 10h6M5 11a4.5 4.5 0 0 1 4-4 4.5 4.5 0 0 1 6 0 4 4 0 0 1 4 4m-5-5 5-4m-3 6 6-3"/></symbol>
+      <symbol id="book" viewBox="0 0 24 24"><rect x="5" y="3" width="15" height="18" rx="2"/><path d="M3 7h4m-4 5h4m-4 5h4m3-9h6m-6 4h4"/></symbol>
+      <symbol id="heart" viewBox="0 0 24 24"><path d="M12 21S2 15.2 2 8.6a5.5 5.5 0 0 1 10-3.1 5.5 5.5 0 0 1 10 3.1C22 15.2 12 21 12 21Z"/></symbol>
+      <symbol id="basket" viewBox="0 0 24 24"><path d="M2 9h20l-2.4 10a2 2 0 0 1-2 1.6H6.4a2 2 0 0 1-2-1.6ZM7 9l3-6m7 6-3-6M9.4 13v3.5m5.2-3.5v3.5"/></symbol>
+      <symbol id="die" viewBox="0 0 24 24"><g transform="rotate(-14 12 12)"><rect x="3" y="3" width="18" height="18" rx="4"/><path stroke-width="2.8" d="M7.6 7.6h.01M16.4 7.6h.01M12 12h.01M7.6 16.4h.01M16.4 16.4h.01"/></g></symbol>
+      <symbol id="search" viewBox="0 0 24 24"><circle cx="10.6" cy="10.6" r="7.4"/><path d="m16.1 16.1 5 5"/></symbol>
+      <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
+      <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12q4-7 10-7t10 7q-4 7-10 7T2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+      <symbol id="hidden" viewBox="0 0 24 24"><path d="M3 3l18 18m-2-5c1-1 2-2 3-4q-4-7-10-7l-2 .2M5.2 7.6A16 16 0 0 0 2 12q4 7 10 7a10 10 0 0 0 4.2-.9M10 10a3 3 0 0 0 4 4"/></symbol>
+      <symbol id="image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.6"/><path d="m3.5 17 4-4 3 3 6-6 4.5 4.5"/></symbol>
+      <symbol id="pen" viewBox="0 0 24 24"><path d="m15 5 4 4M4 16 17 3q1-1 2 0l2 2q1 1 0 2L8 20l-5 1Z"/></symbol>
+      <symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
+      <symbol id="crop" viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14"/></symbol>
+      <symbol id="rotate" viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 .6 6"/></symbol>
+      <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+      <symbol id="prev" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+      <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+      <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15m-8 5v6m4-6v6"/></symbol>
+    </defs>
+  </svg>
+  <script src="menu.js"></script>
+  <script src="library.js"></script>
+  <script src="nutrition.js"></script>
+  <script src="kitchen.js"></script>
+  <script src="manual.js"></script><script src="photos.js"></script>
+  <script src="scan.js"></script>
+  <script>startKitchen()</script>
+</body>
+</html>
