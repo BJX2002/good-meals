@@ -1,0 +1,477 @@
+/* Reuse the journal's green and yellow accents for the personal food library. */
+.hero .food-shortcut {
+  margin: 0.6rem 0 -0.55rem -0.35rem;
+  font-size: 0.91rem;
+  gap: 0.3rem;
+  padding: 0.4rem;
+  min-height: 38px;
+  color: var(--green);
+}
+.food-shortcut span:empty {
+  display: none;
+}
+.food-shortcut .ico:last-child,
+.shelf-link .ico:last-child {
+  width: 1rem;
+}
+.shelf-link {
+  display: flex;
+  width: 100%;
+  gap: 0.58rem;
+  align-items: center;
+  background: #edf5e7;
+  color: var(--green);
+  border-radius: 15px;
+  text-align: left;
+  padding: 0.85rem 1rem;
+  margin: 0.72rem 0;
+  white-space: normal;
+}
+.shelf-link b {
+  white-space: nowrap;
+}
+.shelf-link span {
+  flex: 1;
+  font-size: 0.87rem;
+  color: #506b58;
+  font-weight: 500;
+}
+.shelf-link:hover {
+  background: #e0eed7;
+}
+.journal-tools + .shelf-link {
+  margin: -0.75rem 0 1.4rem;
+}
+.shelf-path,
+.shelf-top,
+.shelf-controls,
+.shelf-buttons,
+.shelf-actions,
+.shelf-tabs,
+.save-actions,
+.shelf-info,
+.custom-measure,
+.food-origin,
+.flavor-choices {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.shelf-path,
+.shelf-top,
+.shelf-controls,
+.shelf-buttons {
+  justify-content: space-between;
+}
+.shelf-path {
+  margin-bottom: 1.1rem;
+}
+.shelf-path button.link {
+  margin-left: -0.8rem;
+}
+.shelf-top {
+  background: #e1efd8;
+  border-radius: 24px;
+  padding: 1.8rem 2rem;
+  flex-wrap: wrap;
+}
+.shelf-top p {
+  margin: 0.42rem 0 0;
+  color: #395c46;
+  line-height: 1.55;
+}
+.shelf-top h2 small {
+  color: #50715d;
+  font-size: 0.86rem;
+  font-weight: 530;
+  letter-spacing: 0;
+  margin-left: 0.75rem;
+}
+.shelf-controls {
+  margin: 1.45rem 0 0.92rem;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+.shelf-controls .searchbox {
+  width: min(320px, 42%);
+}
+.shelf-controls .searchbox input {
+  flex: 1;
+}
+.shelf-tabs {
+  gap: 0.28rem;
+}
+.shelf-tabs button {
+  font-size: 0.94rem;
+  min-height: 40px;
+  padding: 0.4rem 1rem;
+}
+.shelf-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(328px, 100%), 1fr));
+  gap: 1rem;
+}
+.shelf-card.box {
+  padding: 1.12rem;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.96rem;
+}
+.shelf-info {
+  gap: 0.9rem;
+}
+.shelf-caption {
+  min-width: 0;
+}
+.shelf-caption small {
+  font-size: 0.8rem;
+  color: var(--green);
+  font-weight: 570;
+}
+.shelf-caption h3 {
+  font-size: 1.12rem;
+  line-height: 1.38;
+  margin: 0.1rem 0 0.26rem;
+  overflow-wrap: anywhere;
+}
+.shelf-caption h3,
+.shelf-caption p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.shelf-caption p {
+  margin: 0;
+  color: var(--faded);
+  font-size: 0.89rem;
+  line-height: 1.45;
+}
+.shelf-caption .shelf-energy {
+  display: inline-block;
+  white-space: nowrap;
+  color: var(--green);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.snack-matches {
+  border-radius: 14px;
+  background: #fff6da;
+  padding: 0.8rem 0.95rem;
+  margin: 0 0 0.8rem;
+  font-size: 0.9rem;
+}
+.snack-matches .chip {
+  background: white;
+  border-color: #f4d38c;
+}
+.snack-matches small,
+.portion-edit small {
+  color: var(--faded);
+  font-size: 0.81rem;
+  display: block;
+  margin-top: 0.4rem;
+}
+.stored-label {
+  padding: 0.74rem 0.85rem;
+  background: #f6f8f3;
+  margin: 0.78rem 0;
+  border-radius: 14px;
+}
+.stored-label summary,
+.portion-edit summary {
+  font-size: 0.89rem;
+  color: var(--green);
+}
+.portion-edit .with-unit {
+  margin-top: 0.5rem;
+}
+.shelf-info .thumb {
+  width: 80px;
+  height: 80px;
+  background: #eaf3e5;
+}
+.shelf-placeholder.snack {
+  background: #fff3cc;
+}
+.shelf-placeholder.snack .ico {
+  color: #96652b;
+}
+.shelf-buttons {
+  border-top: 1px solid #e7ede3;
+  padding-top: 0.72rem;
+}
+.shelf-buttons button {
+  min-height: 40px;
+  font-size: 0.9rem;
+  gap: 0.38rem;
+}
+.shelf-buttons button.link {
+  padding-left: 0.14rem;
+}
+.shelf-buttons button .ico {
+  width: 1.08rem;
+}
+.shelf-buttons button.on {
+  padding: 0.45rem 1rem;
+}
+.shelf-more {
+  display: flex;
+  margin: 1.6rem auto;
+}
+.shelf-empty {
+  margin: 1rem 0;
+}
+.shelf-empty h3 {
+  margin-top: 0.65rem;
+}
+.shelf-empty p {
+  max-width: 25rem;
+  margin: 0.5rem auto 1rem;
+  font-size: 0.96rem;
+  line-height: 1.65;
+}
+.food-origin {
+  font-size: 0.9rem;
+  color: var(--green);
+  border-radius: 12px;
+  background: #edf5e7;
+  padding: 0.75rem 0.85rem;
+  margin: 0 0 0.78rem;
+}
+.food-origin + .label-editor .review-guide {
+  display: none;
+}
+.chip.familiar {
+  background: #dcefd7;
+}
+.shelf-divider {
+  flex: 0 0 100%;
+  height: 1px;
+  background: var(--edge);
+}
+.custom-measure {
+  margin-top: 0.6rem;
+}
+.custom-measure select {
+  width: 32%;
+}
+.custom-measure .with-unit {
+  flex: 1;
+  gap: 0.2rem;
+}
+.quick.pack-quick {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+.pack-quick button {
+  border: 1px solid transparent;
+  background: white;
+  min-height: 39px;
+}
+.pack-quick button[aria-pressed='true'],
+.flavor-choices button[aria-pressed='true'] {
+  color: white;
+  background: var(--green);
+}
+.label-editor .pack-editor {
+  background: #f1f6ed;
+  border-radius: 16px;
+  padding: 0.85rem 0.95rem;
+}
+.pack-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin-bottom: 0.6rem;
+}
+.pack-pair .with-unit input,
+.custom-measure .with-unit input {
+  flex: 1;
+  width: 1rem;
+}
+.pack-pair label {
+  margin: 0 0 0.42rem;
+  font-size: 0.92rem;
+  display: block;
+}
+.pack-editor small {
+  display: block;
+  margin-top: 0.55rem;
+  font-size: 0.8rem;
+  color: var(--faded);
+  line-height: 1.5;
+}
+.flavor-choices {
+  flex-wrap: wrap;
+  gap: 0.34rem;
+  margin: 0.78rem 0 0.15rem;
+}
+.flavor-choices span {
+  color: var(--faded);
+  font-size: 0.84rem;
+}
+.flavor-choices button {
+  padding: 0.22rem 0.6rem;
+  font-size: 0.83rem;
+  min-height: 34px;
+}
+.save-actions {
+  gap: 0.46rem;
+}
+.save-actions #saveScan,
+.save-actions button.on {
+  padding: 0.7rem 1.06rem;
+}
+.food-row .item-head b {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+@media (max-width: 800px) {
+  .shelf-controls .searchbox {
+    width: 100%;
+  }
+  .shelf-tabs {
+    gap: 0.25rem;
+  }
+  .shelf-tabs button {
+    padding: 0.4rem 0.85rem;
+  }
+}
+@media (max-width: 720px) {
+  .hero .food-shortcut {
+    margin: 0.4rem 0 -0.48rem -0.25rem;
+    font-size: 0.86rem;
+  }
+  .hero .art {
+    height: 61%;
+  }
+  .shelf-path {
+    margin-bottom: 0.68rem;
+  }
+  .shelf-top {
+    padding: 1.35rem 1.25rem 1.23rem;
+    border-radius: 20px;
+    gap: 1rem;
+  }
+  .shelf-top p {
+    font-size: 0.91rem;
+  }
+  .shelf-actions {
+    width: 100%;
+    gap: 0.55rem;
+  }
+  .shelf-actions button {
+    flex: 1;
+    padding: 0.64rem 0.7rem;
+    font-size: 0.94rem;
+  }
+  .shelf-tabs {
+    width: 100%;
+    justify-content: space-between;
+    gap: 0.28rem;
+  }
+  .shelf-tabs button {
+    font-size: 0.91rem;
+    flex: 1;
+    padding: 0.42rem 0.62rem;
+  }
+  .shelf-controls {
+    margin: 1.1rem 0 0.86rem;
+  }
+  .shelf-grid {
+    gap: 0.79rem;
+  }
+  .shelf-card.box {
+    padding: 0.95rem;
+    gap: 0.8rem;
+  }
+  .shelf-info .thumb {
+    width: 74px;
+    height: 74px;
+  }
+  .shelf-info {
+    gap: 0.75rem;
+  }
+  .shelf-buttons {
+    padding-top: 0.66rem;
+  }
+  .shelf-link {
+    font-size: 0.92rem;
+    padding: 0.8rem 0.78rem;
+    gap: 0.38rem;
+  }
+  .shelf-link span {
+    text-align: right;
+    font-size: 0.8rem;
+  }
+  .journal-tools + .shelf-link {
+    margin: -0.51rem 0 1rem;
+  }
+  .food-origin {
+    font-size: 0.86rem;
+  }
+  .scan-foot .row {
+    gap: 0.42rem;
+  }
+  .save-actions #saveScan,
+  .save-actions button.on {
+    padding: 0.68rem 0.9rem;
+    font-size: 0.94rem;
+    gap: 0.25rem;
+  }
+  .scan-foot #scanTotal span {
+    font-size: 0.81rem;
+  }
+  .scan-foot #scanTotal strong {
+    font-size: 1rem;
+  }
+  .scan-foot #scanTotal small {
+    font-size: 0.77rem;
+  }
+}
+@media (max-width: 400px) {
+  .save-actions #saveScan,
+  .save-actions button.on {
+    padding: 0.63rem 0.78rem;
+    font-size: 0.9rem;
+  }
+  .scan-foot #scanTotal span .ico,
+  .flavor-choices > span {
+    display: none;
+  }
+  .label-editor .pack-editor {
+    padding: 0.8rem;
+  }
+}
+@media (max-width: 359px) {
+  .save-actions #saveScan .ico {
+    display: none;
+  }
+  .scan-foot #scanTotal strong {
+    font-size: 0.89rem;
+  }
+  .scan-foot #scanTotal span {
+    font-size: 0.78rem;
+  }
+  .shelf-tabs button {
+    padding: 0.38rem 0.52rem;
+    font-size: 0.84rem;
+  }
+  .shelf-actions button {
+    font-size: 0.88rem;
+    padding: 0.57rem 0.45rem;
+  }
+  .shelf-link span {
+    font-size: 0.75rem;
+  }
+  .shelf-top {
+    padding: 1.05rem;
+  }
+  .mini-tools button.link {
+    font-size: 0.84rem;
+  }
+}

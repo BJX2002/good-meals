@@ -112,16 +112,18 @@ function closeScan() {
   $('scanDialog').close();
   $('scanDialog').replaceChildren();
 }
-function openScan(mode, log) {
+function openScan(mode, log, source, saveOnly = false) {
   if (draft) closeScan();
   closePop();
   draft = defaultDraft(mode, log);
+  if (source) addShelfSelection(source, saveOnly);
+  const previous = log || draft.sourceFood;
   const current = draft;
   renderScan();
   $('scanDialog').showModal();
-  if (log?.photo) {
+  if (previous?.photo) {
     current.loadingPhoto = true;
-    photoStore('get', log.photo)
+    photoStore('get', previous.photo)
       .then(async (src) => {
         if (current !== draft || !src) return;
         const img = await readImage(src);
@@ -147,6 +149,10 @@ function backToInput() {
   draft.original = null;
   Object.assign(draft, {
     look: '',
+    fromShelf: false,
+    sourceFood: null,
+    shelfOnly: false,
+    keep: draft.mode === 'plate',
     remember: false,
     dishTitle: '',
     more: null,
@@ -177,21 +183,25 @@ function renderScan() {
   const dialog = $('scanDialog'),
     plate = mode === 'plate',
     review = stage === 'review';
-  const title = log
-    ? '编辑这一餐'
-    : review
-      ? plate
-        ? '核对这一餐'
-        : '核对营养表'
-      : stage === 'camera'
-        ? '拍照'
-        : stage === 'crop'
-          ? draft.adding
-            ? '再框一道菜'
-            : '框选识别区域'
-          : plate
-            ? '拍照记一餐'
-            : '扫营养表';
+  const title = draft.shelfOnly
+    ? draft.sourceFood?.savedId
+      ? '编辑常吃食物'
+      : '存为常吃'
+    : log
+      ? '编辑这一餐'
+      : review
+        ? plate
+          ? '核对这一餐'
+          : '核对营养表'
+        : stage === 'camera'
+          ? '拍照'
+          : stage === 'crop'
+            ? draft.adding
+              ? '再框一道菜'
+              : '框选识别区域'
+            : plate
+              ? '拍照记一餐'
+              : '扫营养表';
   const previous = dialog.querySelector('.scan-scroll')?.scrollTop || 0;
   const switched = dialog.dataset.stage !== stage;
   dialog.className = 'scanner ' + (review && draft.photo ? 'wide ' : '') + stage;
@@ -219,12 +229,14 @@ function renderScan() {
   if (stage === 'crop') setupCrop();
   if (review) {
     showPhotoHints();
-    $('when').oninput = (e) => {
-      draft.day = e.target.value;
-    };
-    $('meal').onchange = (e) => {
-      draft.meal = e.target.value;
-    };
+    if (!draft.shelfOnly) {
+      $('when').oninput = (e) => {
+        draft.day = e.target.value;
+      };
+      $('meal').onchange = (e) => {
+        draft.meal = e.target.value;
+      };
+    }
     refreshTotal();
   }
 }
@@ -244,6 +256,7 @@ function inputPanel() {
     <div class="row alternatives"><button class="link" onclick="trySample()"><span class="tiny-sample ${plate ? 'mini-plate' : 'mini-label'}" aria-hidden="true"></span>试试${plate ? '饭菜' : '营养表'}示例</button>
       <button class="link" onclick="manualScan()">${icon('pen')}${plate ? '手动选食物' : '手动填标签'}</button></div>
     ${!plate ? `<details><summary>粘贴营养表文字</summary><textarea aria-label="营养表文字" id="pasteNutrition" maxlength="5000" placeholder="每 100 克&#10;能量 2150 千焦"></textarea><button class="on" onclick="readTextLabel()">读取文字</button></details>` : ''}
+    ${shelfLink(draft.mode)}
     ${/MicroMessenger|QQ\//i.test(navigator.userAgent)?'<p class="muted">若无法拍照，可从相册选择，或用右上角菜单在系统浏览器打开。</p>':''}
     <div class="hint">${icon('lock')}<span>照片不上传。${window.OfflineData ? '离线识别，无需联网。' : '首次识别会自动加载约 ' + (plate ? '36' : '18') + ' MB，建议使用 Wi-Fi。'}</span></div>
   </div>`;
@@ -375,6 +388,8 @@ async function beginAnalysis(canvas, keepOriginal = false) {
     ocr: null,
     issue: '',
     weak: false,
+    countEdited: false,
+    invalidPack: '',
     maybeLabel: false,
     spots: [],
     look: '',
@@ -396,7 +411,7 @@ async function beginAnalysis(canvas, keepOriginal = false) {
     if (draft !== current || token !== current.token) return;
     if (current.mode === 'plate') {
       current.look = PlateRecall.signature(result.feature);
-      current.similar = PlateRecall.find(current.look, db.logs);
+      current.similar = PlateRecall.find(current.look, [...db.logs, ...db.savedFoods]);
       current.spots = result.spots || [];
       if (result.reject) {
         current.issue = result.maybeLabel
@@ -430,6 +445,8 @@ async function beginAnalysis(canvas, keepOriginal = false) {
 }
 function handleLabel(raw) {
   const read = Nutrition.readLabel(raw);
+  draft.invalidPack = '';
+  draft.countEdited = false;
   draft.raw = raw;
   draft.ocr = read;
   draft.items = [read.item];
@@ -550,12 +567,13 @@ function scanEnergy() {
 }
 function reviewPanel() {
   const { mode, photo, log, issue } = draft,
-    plate = mode === 'plate';
+    plate = mode === 'plate',
+    locked = log || draft.shelfOnly;
   const picture = photo
     ? `<div class="scan-picture">
     <button type="button" id="previewFrame" aria-label="放大照片" onclick="viewPhoto(draft.photo.toDataURL('image/jpeg',.94))"><span>${icon('expand')}</span></button>
     ${
-      !log
+      !locked
         ? `<div class="image-actions">
       <button class="link" onclick="backToInput()">${icon('camera')}换照片</button>
       <button class="link" onclick="reanalyze('rotate')">${icon('rotate')}旋转</button>
@@ -564,15 +582,16 @@ function reviewPanel() {
     </div>`
         : ''
     }
-    <label class="check-line"><input type="checkbox" ${draft.keep ? 'checked' : ''} onchange="draft.keep=this.checked">把缩略图保留在本机日记</label>
-    ${!log ? '<small class="image-note">框选或旋转会重新识别，并替换本次结果。</small>' : ''}
+    <label class="check-line"><input type="checkbox" ${draft.keep ? 'checked' : ''} onchange="draft.keep=this.checked">在本机保留这张缩略图</label>
+    ${!locked ? '<small class="image-note">框选或旋转会重新识别，并替换本次结果。</small>' : ''}
     </div>
   `
     : '';
   return `<div class="review-layout">
     ${picture}
     <div class="review-details">
-      ${!log && !photo ? `<button class="link retake" onclick="backToInput()">${icon('camera')}改用照片</button>` : ''}
+      ${!locked && !photo && !draft.fromShelf ? `<button class="link retake" onclick="backToInput()">${icon('camera')}改用照片</button>` : ''}
+      ${draft.fromShelf ? `<p class="food-origin">${icon('shelf')}${draft.shelfOnly ? '只保存常吃食物，不改动日记。' : '来自我的食物，按这次吃的量调整。'}</p>` : ''}
       ${
         issue
           ? `<div role="status" class="notice">${esc(issue)}
@@ -583,17 +602,34 @@ function reviewPanel() {
       ${draft.turned ? `<p class="auto-up">${icon('rotate')}营养表已自动转正</p>` : ''}
       ${plate ? foodReview() : labelReview()}
       <div class="form-end">
+        ${
+          draft.shelfOnly
+            ? draft.sourceFood?.savedId
+              ? `<button type="button" class="warn" onclick="removeSaved()">${icon('trash')}从常吃移除</button>`
+              : '<p class="muted">以后即使删掉原日记，这款食物也会保留。</p>'
+            : `
         ${whenFields(draft)}
         <textarea rows="2" id="scanMemo" aria-label="随手记" maxlength="1600" placeholder="随手记点什么（选填）" oninput="draft.note=this.value">${esc(draft.note)}</textarea>
-        ${log ? `<button type="button" class="warn" onclick="removeLog(${Number(log.id)})">${icon('trash')}删除这条记录</button>` : ''}
+        ${log ? `<button type="button" class="warn" onclick="removeLog(${Number(log.id)})">${icon('trash')}删除这条记录</button>` : ''}`
+        }
       </div>
     </div>
   </div>`;
 }
 function savePanel() {
+  const only = draft.shelfOnly;
+  const action = only
+    ? draft.sourceFood?.savedId
+      ? '保存修改'
+      : '存为常吃'
+    : draft.log
+      ? '保存修改'
+      : '记到日记';
   return `<div class="scan-foot">
     <p id="saveError" role="alert" hidden></p>
-    <div class="row"><div id="scanTotal" aria-live="polite"></div><button class="dark" id="saveScan" onclick="storeScan()">${icon('check')}${draft.log ? '保存修改' : '记到日记'}</button></div>
+    <div class="row"><div id="scanTotal" aria-live="polite"></div><div class="save-actions">
+      ${!only && !draft.log && !draft.fromShelf ? `<button class="on" onclick="storeScan(true)">只存常吃</button>` : ''}
+      <button class="dark" id="saveScan" onclick="storeScan()">${icon('check')}${action}</button></div></div>
   </div>`;
 }
 function shownEnergy(k) {
@@ -613,7 +649,7 @@ function refreshTotal() {
   if (db.show) {
     html =
       summary.k == null
-        ? `<span>${draft.mode === 'label' ? '核对标签与食用量' : '待补充食物或热量'}</span>`
+        ? `<span>${draft.mode === 'label' ? '待核对标签' : '热量未估算'}</span>`
         : `<small>本次估算</small><strong>${shownEnergy(summary.k)}</strong>`;
   }
   $('scanTotal').innerHTML = html;
@@ -625,6 +661,16 @@ function refreshTotal() {
       summary.k == null
         ? '填好数值后会自动换算。'
         : source + ' × ' + multiplier + ' ≈ ' + Nutrition.round(summary.k) + ' 千卡';
+  }
+  if ($('packCount')) {
+    const count = packCount(draft.items[0]);
+    $('scanDialog')
+      .querySelectorAll('.pack-quick button')
+      .forEach((btn, i) => btn.setAttribute('aria-pressed', String(count === [0.5, 1, 2][i])));
+  }
+  if ($('snackMatches')) {
+    const it = draft.items[0];
+    $('snackMatches').hidden = !!it.n.trim() || !matchingSnacks(it, draft.labelChoices).length;
   }
 }
 function chip(id, func, prefix = '') {
@@ -651,7 +697,7 @@ function foodReview() {
         : ''
     }
     ${spotChips(extra)}
-    ${d.openIndex === -1 && d.search ? searchArea() : `<div class="add-food-buttons">${d.photo && !d.log && d.items.length ? `<button class="add-food frame-food" onclick="startExtra()">${icon('crop')}再框一道</button>` : ''}<button class="add-food" onclick="openFoodSearch(-1)">${icon('plus')}${d.items.length ? '手动加菜' : '选择食物或输入菜名'}</button></div>`}
+    ${d.openIndex === -1 && d.search ? searchArea() : `<div class="add-food-buttons">${d.photo && !d.log && !d.shelfOnly && d.items.length ? `<button class="add-food frame-food" onclick="startExtra()">${icon('crop')}再框一道</button>` : ''}<button class="add-food" onclick="openFoodSearch(-1)">${icon('plus')}${d.items.length ? '手动加菜' : '选择食物或输入菜名'}</button></div>`}
     ${rememberPanel()}
   </div>`;
 }
@@ -668,14 +714,15 @@ function foodRow(item, i) {
             ? '手动填写'
             : '已调整';
   const basis = item.by === 'serving' ? '每份' : '每 100 克';
-  const actions = `<div class="mini-tools"><button class="link" onclick="openFoodSearch(${i})">更换</button><button class="icon-btn" aria-label="移除${esc(item.n)}" onclick="deleteItem(${i})">${icon('close')}</button></div>`;
+  const actions = `<div class="mini-tools"><button class="link" onclick="openFoodSearch(${i})">${i === 0 && draft.picks.length ? '认错了？改菜名' : '更换'}</button><button class="icon-btn" aria-label="移除${esc(item.n)}" onclick="deleteItem(${i})">${icon('close')}</button></div>`;
   const grams = item.by === 'g';
-  const portion = grams ? source?.g || 100 : 1;
+  const portion = foodPortion(item);
   const composition = source?.recipe;
   const p = 'draft.items[' + i + ']';
   return `<div class="food-row">
     <div class="row item-head">${!source ? `<input maxlength="80" placeholder="食物名称" aria-label="食物名称" value="${esc(item.n)}" oninput="${p}.n=this.value">` : `<b>${esc(item.n)}</b>`}${actions}</div>
     ${draft.search && draft.openIndex === i ? searchArea() : ''}
+    ${!source ? customMeasure(item, i) : ''}
     <div class="row amount-row">
       <div class="with-unit">${numberField('实际食用量（' + item.n + '）', item.amount, p + '.amount=this.value', 'id="amount' + i + '"')}<span>${grams ? '克' : '份'}</span></div>
       <div class="quick portion-options">${[
@@ -686,15 +733,23 @@ function foodRow(item, i) {
       ]
         .map(
           ([factor, label]) =>
-            `<button type="button" aria-pressed="${Math.abs(item.amount - portion * factor) < 0.005}" onclick="adjustAmount(${i},${Number((portion * factor).toFixed(grams ? 2 : 4))})">${label}</button>`,
+            `<button type="button" aria-pressed="${Math.abs(item.amount - portion * factor) < 0.005}" onclick="adjustPortion(${i},${factor})">${label}</button>`,
         )
         .join('')}</div>
     </div>
     <div class="row source-line"><span>${hint}${grams ? ' · 一份 ' + portion + ' 克' : ''}</span>${db.show ? `<strong id="foodTotal${i}"></strong>` : ''}</div>
     ${
+      grams && source
+        ? `<details class="formula portion-edit" ${item.gramsPerServing ? 'open' : ''}><summary>自定义一份的重量</summary>
+      <div class="with-unit prefix"><span>一份</span>${numberField('一份多少克（' + item.n + '）', item.gramsPerServing ?? '', `setPortion(${i},this.value)`, `id="portionSize${i}" placeholder="默认 ${source.g}"`)}<span>克</span></div>
+      <small>填好后点「半份」或「一份」修改实际食用量。</small></details>`
+        : ''
+    }
+    ${source?.a?.includes('douhua') ? douhuaChoices(item, i) : ''}
+    ${
       composition && item.origin === 'recipe' && Object.keys(composition).length > 1
         ? `<details class="formula"><summary>查看配方或分开调整</summary>
-      <p>一份参考用量，部分食材为近似替代。</p>
+      <p>${source.a?.includes('douhua') ? '用嫩豆腐和水或汤汁近似估算，可按实际用料调整。' : '一份参考用量，部分食材为近似替代。'}</p>
       <p>${Object.entries(composition)
         .map(([id, g]) => esc(MealLibrary[id].n) + ' ' + g + ' 克')
         .join('、')}</p>
@@ -709,6 +764,58 @@ function foodRow(item, i) {
         : ''
     }
   </div>`;
+}
+function foodPortion(item) {
+  return item.by === 'g' ? +item.gramsPerServing || MealLibrary[item.id]?.g || 100 : 1;
+}
+function customMeasure(item, i) {
+  return `<div class="custom-measure">
+    <select aria-label="食物计量方式" onchange="changeFoodMeasure(${i},this.value)">
+    ${optionList(['serving', 'g'], item.by, { serving: '按份', g: '按克' })}</select>
+    <div class="with-unit prefix"><span>一份</span>${numberField('一份多少克', item.gramsPerServing ?? '', `setPortion(${i},this.value)`, `id="portionSize${i}" placeholder="选填"`)}<span>克</span></div>
+  </div>`;
+}
+function setPortion(i, value) {
+  const it = draft.items[i];
+  if (value === '' && (it.by === 'serving' || MealLibrary[it.id])) delete it.gramsPerServing;
+  else it.gramsPerServing = value;
+  const row = $('amount' + i)?.closest?.('.food-row');
+  if (!row || it.by !== 'g') return;
+  const hint = row.querySelector('.source-line span');
+  if (hint)
+    hint.textContent = (it.gramsPerServing ? '自定义' : '参考') + ' · 一份 ' + foodPortion(it) + ' 克';
+}
+function changeFoodMeasure(i, by) {
+  const it = draft.items[i];
+  if (it.by === by) return;
+  if (!Nutrition.positive(it.gramsPerServing) && it.energy !== '') {
+    renderScan();
+    return showScanIssue('先填一份多少克，才能一起换算热量。', 'portionSize' + i);
+  }
+  const g = +it.gramsPerServing || 100,
+    grams = by === 'g';
+  if (it.energy !== '') it.energy = Number((+it.energy * (grams ? 100 / g : g / 100)).toFixed(6));
+  if (it.amount !== '') it.amount = Number((+it.amount * (grams ? g : 1 / g)).toFixed(5));
+  Object.assign(it, { by, unit: by, base: grams ? 100 : 1, gramsPerServing: g });
+  renderScan();
+}
+function adjustPortion(i, factor) {
+  const it = draft.items[i];
+  adjustAmount(i, Number((foodPortion(it) * factor).toFixed(it.by === 'g' ? 2 : 4)));
+}
+function douhuaChoices(it, i) {
+  const choices = libraryEntries.filter(([, f]) => f.a?.includes('douhua'));
+  return `<div class="flavor-choices"><span>选口味</span>${choices.map(([id, f]) => `<button class="chip" aria-pressed="${id === it.id}" onclick="chooseFlavor(${i},'${id}')">${f.n.includes('原味') ? '原味' : f.n.replace(/豆花|豆腐脑/g, '') + '味'}</button>`).join('')}</div>`;
+}
+function chooseFlavor(i, id) {
+  const prev = draft.items[i];
+  if (prev.id === id) return;
+  const next = libraryItem(id, false);
+  if (prev.by === 'g') next.amount = prev.amount;
+  if (prev.gramsPerServing) next.gramsPerServing = prev.gramsPerServing;
+  draft.items[i] = next;
+  draft.search = false;
+  renderScan();
 }
 function expandRecipe(i) {
   const item = draft.items[i],
@@ -790,6 +897,7 @@ function filterFood(query) {
     .filter((x) => norm(x.d.n).includes(value))
     .slice(0, 4);
   $('foodResults').innerHTML =
+    pastFoodChips(value) +
     custom.map((x) => `<button class="chip" onclick="selectCustom(${x.i})">${esc(x.d.n)}</button>`).join('') +
     unique
       .slice(0, 15)
@@ -805,7 +913,10 @@ function chooseFood(id, explicit) {
   const entry = explicit || (id ? libraryItem(id) : freeItem(val('foodFind')));
   if (draft.openIndex === -1) draft.items.push(entry);
   else draft.items[draft.openIndex] = entry;
-  if (draft.openIndex === 0) draft.picks = [];
+  if (draft.openIndex === 0) {
+    draft.picks = [];
+    if (draft.items.length === 1) draft.dishTitle = '';
+  }
   draft.search = false;
   draft.issue = '';
   renderScan();
@@ -819,29 +930,83 @@ function optionList(keys, selected, names = Nutrition.units) {
 function packageEditor(it) {
   if (!['g', 'ml', 'serving'].includes(it.by)) return '';
   const asServings = it.by === 'serving';
-  const value = asServings ? it.perPack : it.net?.sizeUnit === it.by ? it.net.size : '';
-  const tag = it.by === 'ml' ? '瓶' : '包',
-    name = asServings ? '每包有几份' : '整' + tag + '净含量';
-  return `<details class="pack-editor"><summary>${value ? '修改' : '填写'}${name}，按${tag}换算</summary>
-    <div class="amount-row row">
-    <div class="with-unit">${numberField(name, value || '', '', 'id="packSize" placeholder="' + (asServings ? '总份数' : '净含量') + '"')}<span>${Nutrition.units[it.by]}</span></div>
-    <div class="quick"><button type="button" onclick="fromPack(.5)">半${tag}</button><button type="button" onclick="fromPack(1)">整${tag}</button></div>
-    </div></details>`;
+  const value = packageBase(it),
+    count = packCount(it);
+  const tag = packWord(it),
+    name = asServings ? '每' + tag + '有几份' : '每' + tag + '净含量';
+  return `<div class="pack-editor"><div class="pack-pair">
+    <div><label for="packSize">${name}</label><div class="with-unit">
+      ${numberField(name, value || '', 'editPackSize(this.value)', 'id="packSize" placeholder="选填"')}<span>${Nutrition.units[it.by]}</span></div></div>
+    <div><label for="packCount">${tag === '瓶' ? '喝了几瓶' : '吃了几包'}</label><div class="with-unit">
+      ${numberField('实际' + tag + '数', count ? Nutrition.round(count) : '', 'typePackCount(this.value)', 'id="packCount" placeholder="如 0.5"')}<span>${tag}</span></div></div>
+    </div>
+    <div class="quick pack-quick">${[
+      [0.5, '半'],
+      [1, '整'],
+      [2, '两'],
+    ]
+      .map(
+        ([n, label]) =>
+          `<button type="button" onclick="fromPack(${n})" aria-pressed="${n === count}">${label + tag}</button>`,
+      )
+      .join('')}</div>
+    <small id="packHint">${value ? '修改食用量或' + tag + '数，另一项会自动换算。' : '想按' + tag + '记，先填' + name + '。'}</small></div>`;
+}
+function setPackSize(it, size) {
+  if (it.by === 'serving') it.perPack = size;
+  else it.net = size ? { size, sizeUnit: it.by } : null;
+}
+function syncPackInput(it) {
+  const count = packCount(it);
+  if ($('packCount')) $('packCount').value = count ? Number(count.toFixed(4)) : '';
+}
+function editPackSize(value) {
+  const it = draft.items[0],
+    n = $('packCount').value;
+  const valid = Nutrition.positive(value);
+  setPackSize(it, valid ? +value : null);
+  draft.invalidPack = value && !valid ? 'packSize' : '';
+  if (!valid) {
+    $('packHint').textContent = value ? '包装规格要大于零。' : '可以直接填上面的实际食用量。';
+    if (!value) $('packCount').value = '';
+    return;
+  }
+  // Only keep a manually chosen package count fixed. A typed weight stays fixed.
+  if (draft.countEdited && n) typePackCount(n);
+  else syncPackInput(it);
+  $('packHint').textContent = '食用量和' + packWord(it) + '数会自动换算。';
+}
+function typeEatenAmount(value) {
+  const it = draft.items[0];
+  it.amount = value;
+  draft.countEdited = false;
+  draft.invalidPack = $('packSize')?.value && !packageBase(it) ? 'packSize' : '';
+  syncPackInput(it);
+}
+function typePackCount(value) {
+  const it = draft.items[0],
+    size = packageBase(it);
+  draft.countEdited = true;
+  draft.invalidPack = !size && value ? 'packSize' : value && !Nutrition.positive(value) ? 'packCount' : '';
+  if (!size && value) $('packHint').textContent = '请先填左边的包装规格，才能换算。';
+  const amount = size && Nutrition.positive(value) ? Number((size * value).toFixed(6)) : '';
+  Object.assign(it, { unit: it.by, amount });
+  $('amount0').value = amount;
+  if ($('eatenUnit')) $('eatenUnit').value = it.by;
 }
 function fromPack(factor) {
   const size = Nutrition.num(val('packSize')),
     it = draft.items[0];
   if (!Nutrition.positive(size)) return showScanIssue('请填写包装上的净含量或总份数。', 'packSize');
-  if (it.by === 'serving') it.perPack = size;
-  else it.net = { size, sizeUnit: it.by };
-  useQuantity(Nutrition.round(size * factor), it.by);
+  setPackSize(it, size);
+  useQuantity(Number((size * factor).toFixed(6)), it.by, true);
 }
 function labelReview() {
   const d = draft,
     it = d.items[0],
     read = d.ocr,
     measure = it.by === 'serving' || it.by === 'pack';
-  const tag = it.by === 'serving' ? '份' : '包';
+  const tag = it.by === 'serving' ? '份' : packWord(it);
   const needBasis = read?.bases.length > 1;
   const needEnergy = read?.energies.length > 1 && !read?.pairedChoices;
   const dims = optionList(['g', 'ml', 'serving', 'pack'], it.by, {
@@ -872,22 +1037,15 @@ function labelReview() {
       ['两' + tag, 2],
     ])
       shortcuts.push([label, n, it.by]);
-    if (it.by === 'serving' && it.perPack) {
-      const whole = shortcuts.find((x) => x[1] === it.perPack);
-      if (whole) whole[0] = '整包';
-      else shortcuts.push(['整包', it.perPack, 'serving']);
-    }
   } else if (it.by) {
     if (it.portion?.sizeUnit === it.by) shortcuts.push(['一份', it.portion.size, it.by]);
-    if (it.net?.sizeUnit === it.by) {
-      const tag = it.by === 'ml' ? '瓶' : '包';
-      shortcuts.push(['半' + tag, Nutrition.round(it.net.size / 2), it.by], ['整' + tag, it.net.size, it.by]);
-    }
   }
   return `<div class="label-editor">
     <p class="review-guide">${db.show ? '对照包装核对表头、数值和小数点，再填实际吃了多少。' : '当前已隐藏热量。点「显示热量」可以核对识别的能量值。'}</p>
-    <label for="snackName">食物名称 <small>选填</small></label>
-    <input type="text" id="snackName" value="${esc(it.n)}" placeholder="例如 燕麦饼干" maxlength="90" oninput="draft.items[0].n=this.value">
+    ${snackMatches(it)}
+    <label for="snackName">食物名称 <small>起个名字，下次直接选</small></label>
+    <input type="text" id="snackName" value="${esc(it.n)}" placeholder="例如 燕麦饼干" maxlength="90" oninput="draft.items[0].n=this.value;refreshTotal()">
+    ${d.fromShelf && !d.shelfOnly ? `<details class="stored-label" ${d.showBasis ? 'open' : ''} ontoggle="if(draft && this.isConnected) draft.showBasis=this.open"><summary>核对已存的营养表</summary>` : ''}
     <label for="basisUnit">营养表标示基准</label>
     ${candidates}
     <div class="pair">${measure ? `<div class="text-box">每 1 ${tag}</div>` : `<div class="with-unit prefix"><span>每</span>${numberField('标示基准数值', it.base, 'draft.items[0].base=this.value', 'id="basis" placeholder="100"')}</div>`}
@@ -896,7 +1054,7 @@ function labelReview() {
     ${
       measure
         ? `<label for="servingSize">每${tag}含量 <small>按克或毫升记录时填写</small></label>
-      <div class="pair">${numberField('每' + tag + '含量', it.size, 'draft.items[0].size=this.value', 'id="servingSize" placeholder="选填"')}<select aria-label="每份含量单位" onchange="changeSizeUnit(this.value)">${optionList(['g', 'ml'], it.sizeUnit)}</select></div>`
+      <div class="pair">${numberField('每' + tag + '含量', it.size, 'draft.items[0].size=this.value;syncPackInput(draft.items[0])', 'id="servingSize" placeholder="选填"')}<select aria-label="每份含量单位" onchange="changeSizeUnit(this.value)">${optionList(['g', 'ml'], it.sizeUnit)}</select></div>`
         : ''
     }
     ${
@@ -905,9 +1063,10 @@ function labelReview() {
     <div class="pair">${numberField('标签能量', it.energy, 'draft.items[0].energy=this.value', 'id="labelEnergy" placeholder="照包装填写"')}<select aria-label="标签能量单位" onchange="draft.items[0].energyUnit=this.value;refreshTotal()">${energy}</select></div>`
         : ''
     }
+    ${d.fromShelf && !d.shelfOnly ? '</details>' : ''}
     <label for="amount0">实际食用量</label>
-    <div class="pair">${numberField('实际食用量', it.amount, 'draft.items[0].amount=this.value', 'id="amount0" placeholder="吃了多少"')}
-    <select aria-label="实际食用单位" onchange="changeEatenUnit(this.value)" ${measure ? '' : 'disabled'}>${it.by ? optionList(measure ? [it.by, it.sizeUnit] : [it.by], it.unit) : '<option>先选基准</option>'}</select></div>
+    <div class="pair">${numberField('实际食用量', it.amount, 'typeEatenAmount(this.value)', 'id="amount0" placeholder="吃了多少"')}
+    <select id="eatenUnit" aria-label="实际食用单位" onchange="changeEatenUnit(this.value)" ${measure ? '' : 'disabled'}>${it.by ? optionList(measure ? [it.by, it.sizeUnit] : [it.by], it.unit) : '<option>先选基准</option>'}</select></div>
     <div class="option-set">${shortcuts.map(([label, qty, unit]) => `<button class="chip" onclick="useQuantity(${Number(qty)},'${unit}')">${label} · ${qty} ${Nutrition.units[unit]}</button>`).join('')}</div>
     ${packageEditor(it)}
     ${db.show ? '<p class="calc-line" id="labelMath"></p>' : ''}
@@ -915,6 +1074,8 @@ function labelReview() {
   </div>`;
 }
 function changeBasis(by, amount) {
+  draft.invalidPack = '';
+  draft.countEdited = false;
   const it = draft.items[0],
     counting = ['serving', 'pack'].includes(by);
   const size = by === 'serving' ? it.portion : by === 'pack' ? it.net : null;
@@ -955,36 +1116,55 @@ function changeEatenUnit(unit) {
   const it = draft.items[0];
   if (it.unit === unit) return;
   const haveSize = Nutrition.positive(it.size) && Nutrition.positive(it.amount);
-  it.amount = haveSize ? Nutrition.round(unit === it.by ? it.amount / it.size : it.amount * it.size) : '';
+  it.amount = haveSize ? Number((unit === it.by ? it.amount / it.size : it.amount * it.size).toFixed(6)) : '';
   it.unit = unit;
   renderScan();
 }
-function useQuantity(amount, unit) {
+function useQuantity(amount, unit, fromCount = false) {
+  draft.countEdited = fromCount;
+  draft.invalidPack = '';
   Object.assign(draft.items[0], { amount, unit });
   renderScan();
 }
 function showScanIssue(message, id) {
   const box = $('saveError');
-  if (id) $(id)?.focus();
+  if (id) {
+    const el = $(id);
+    const panel = el?.closest?.('details');
+    if (panel) panel.open = true;
+    el?.focus();
+  }
   box.textContent = message;
   box.hidden = false;
 }
-async function storeScan() {
+async function storeScan(saveOnly = false) {
   if (!draft || draft.saving) return;
   const d = draft,
-    items = d.items;
+    items = d.items,
+    old = d.log || d.sourceFood;
+  saveOnly = saveOnly || d.shelfOnly;
+  if (d.loadingPhoto) return showScanIssue('缩略图还在读取，稍等一下再保存。');
+  if (d.learning) return showScanIssue('正在准备下次拍照提醒，请稍等或取消勾选。');
   if (!items.length) return showScanIssue('请先选择一种食物。');
-  if (!d.day || !$('when').checkValidity()) return showScanIssue('请选择记录日期。', 'when');
+  if (!saveOnly && (!d.day || !$('when').checkValidity())) return showScanIssue('请选择记录日期。', 'when');
+  if (saveOnly && d.mode === 'label' && !items[0].n.trim())
+    return showScanIssue('给这款零食或饮料起个名字，下次更好找。', 'snackName');
+  if (d.mode === 'label' && d.invalidPack)
+    return showScanIssue('请核对包装规格和包数，或直接填实际食用量。', d.invalidPack);
   for (const [i, item] of items.entries()) {
     if (!item.n.trim() && d.mode === 'plate') return showScanIssue('请先补上食物名称。');
     if (!item.by || !Nutrition.positive(item.base))
       return showScanIssue('请确认营养表上的标示基准。', 'basisUnit');
-    if (!Nutrition.positive(item.amount)) return showScanIssue('请填写大于 0 的实际食用量。', 'amount' + i);
+    if (!Nutrition.positive(item.amount) && !(saveOnly && d.mode === 'label' && item.amount === ''))
+      return showScanIssue('请填写大于 0 的实际食用量。', 'amount' + i);
+    if (item.gramsPerServing !== undefined && !Nutrition.positive(item.gramsPerServing))
+      return showScanIssue('请核对一份的重量。', 'portionSize' + i);
     if (item.by !== item.unit && !Nutrition.positive(item.size))
       return showScanIssue('请填写每份或每包的含量，或改用份数记录。', 'servingSize');
     if (
       item.energy !== '' &&
-      (Nutrition.compute(item) === null || Nutrition.kcal(item.energy, item.energyUnit) === null)
+      (Nutrition.compute(item.amount === '' ? { ...item, amount: 1 } : item) === null ||
+        Nutrition.kcal(item.energy, item.energyUnit) === null)
     )
       return showScanIssue('请核对能量数值、单位和实际食用量。');
     if (d.mode === 'label' && db.show && item.energy === '')
@@ -994,12 +1174,12 @@ async function storeScan() {
     ...x,
     n: x.n.trim() || '包装食品',
     base: +x.base,
-    amount: +x.amount,
+    amount: x.amount === '' ? (x.by === x.unit ? packageBase(x) || +x.base : +x.size) : +x.amount,
     energy: x.energy === '' ? '' : +x.energy,
   }));
   const total = Nutrition.totals(normalized);
   const log = {
-    id: d.log?.id || Date.now(),
+    id: d.log?.id || nextRecordId(db.logs),
     day: d.day,
     meal: d.meal,
     scan: d.mode,
@@ -1016,7 +1196,7 @@ async function storeScan() {
   $('saveScan').disabled = true;
   let added = null;
   try {
-    if (d.keep && d.log?.photo) log.photo = d.log.photo;
+    if (d.keep && old?.photo) log.photo = old.photo;
     else if (d.photo && d.keep) {
       added = 'image-' + log.id + '-' + Math.random().toString(36).slice(2, 10);
       const small = canvasPhoto(d.photo, 650).toDataURL('image/jpeg', 0.8);
@@ -1027,21 +1207,31 @@ async function storeScan() {
       }
       log.photo = added;
     }
-    if (!saveLog(log)) {
+    const failure = saveOnly
+      ? saveToShelf(log, d.sourceFood?.savedId)
+      : saveLog(log)
+        ? ''
+        : '未能写入日记。请检查浏览器存储空间，或刷新后再试。';
+    if (failure) {
       if (added) photoStore('delete', added).catch(() => {});
-      showScanIssue('未能写入日记。请检查浏览器存储空间，或刷新后再试。');
+      showScanIssue(failure);
       return;
     }
-    if (!d.keep && d.log?.photo)
-      photoStore('delete', d.log.photo).catch(() => warn('无法清理原来的缩略图。'));
+    if (!d.keep) clearUnusedPhoto(old?.photo);
     closeScan();
+    if (saveOnly) {
+      resetShelf();
+      go(4);
+      msg(d.sourceFood?.savedId ? '已更新常吃食物' : '已存入常吃，日记没有改变');
+      return;
+    }
     go(3);
     msg(
       total.k === null && d.mode === 'label'
         ? '已记录食物，能量未估算'
         : d.log
           ? '修改已保存'
-          : '已记到我的日记',
+          : '已记到日记，下次可在「我的食物」里选',
     );
   } catch {
     if (draft === d) showScanIssue('这台设备无法保存缩略图。取消勾选保留照片后可以只记食物。');

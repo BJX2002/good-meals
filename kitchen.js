@@ -5,13 +5,13 @@ const get = (id) => all().find((x) => x.id === id);
 const val = (id) => $(id).value.trim();
 const icon = (id) => `<svg class="ico" aria-hidden="true"><use href="#${id}"/></svg>`;
 const photos = ['C01', 'C02', 'C03', 'C04', 'C05', 'C06', 'B02', 'P01', 'F04'];
-const pageKeys = ['menu', 'favorites', 'order', 'diary'];
+const pageKeys = ['menu', 'favorites', 'order', 'diary', 'foods'];
 const meals = ['早餐', '午餐', '晚餐', '加餐'];
 const mealDefault = () => {
   const h = new Date().getHours();
   return h < 5 ? '加餐' : h < 11 ? '早餐' : h < 15 ? '午餐' : h < 21 ? '晚餐' : '加餐';
 };
-let db = { user: [], reviews: {}, fav: [], basket: {}, logs: [], energy: {}, show: false };
+let db = { user: [], reviews: {}, fav: [], basket: {}, logs: [], savedFoods: [], energy: {}, show: false };
 let page = 0,
   cat = -1,
   q = '',
@@ -34,7 +34,8 @@ function readDB() {
       const data = JSON.parse(previousStore);
       if (!data || !['logs', 'user', 'fav'].every((k) => Array.isArray(data[k])))
         throw new Error('invalid data');
-      Object.assign(db, data);
+      if (data.savedFoods !== undefined && !Array.isArray(data.savedFoods)) throw new Error('invalid foods');
+      Object.assign(db, { savedFoods: [] }, data);
     }
   } catch {
     storageOK = false;
@@ -82,6 +83,7 @@ function closePop() {
   $('modal').close();
 }
 function go(p, updateURL = true) {
+  if (p === 4 && page !== 4) resetShelf();
   page = p;
   q = '';
   cat = -1;
@@ -96,7 +98,7 @@ function go(p, updateURL = true) {
   scrollTo(0, 0);
 }
 function openCameraLink() {
-  const mode=location.hash==='#photo'?'plate':location.hash==='#label'?'label':'';
+  const mode = location.hash === '#photo' ? 'plate' : location.hash === '#label' ? 'label' : '';
   if (!mode) return;
   // Opening a link must never request camera permission on its own.
   openScan(mode);
@@ -128,10 +130,15 @@ function render() {
   $('nav').innerHTML = ['菜单', '收藏', '点菜单', '我的日记']
     .map(
       (x, i) =>
-        `<button ${page === i ? 'class="on" aria-current="page"' : ''} onclick="go(${i})">${icon(['food', 'heart', 'basket', 'book'][i])}<span>${x}</span>${i === 2 && count ? '<em>' + count + '</em>' : ''}</button>`,
+        `<button ${page === i || (page === 4 && i === 3) ? 'class="on" aria-current="page"' : ''} onclick="go(${i})">${icon(['food', 'heart', 'basket', 'book'][i])}<span>${x}</span>${i === 2 && count ? '<em>' + count + '</em>' : ''}</button>`,
     )
     .join('');
   $('hero').hidden = page !== 0;
+  if (page === 4) return renderShelf();
+  if (page === 0 && $('foodCount')) {
+    const total = foodShelf().length;
+    $('foodCount').textContent = total ? ' · ' + total + ' 种' : '';
+  }
   if (page === 2) return order();
   if (page === 3) return diary();
   $('content').innerHTML =
@@ -248,6 +255,7 @@ function diary() {
     ${day !== today() ? '<button class="today" onclick="day=today();diary()">今天</button>' : ''}</div>
     <div class="journal-actions"><button class="dark" onclick="openScan('plate')">${icon('camera')}拍饭菜</button><button class="sun" onclick="openScan('label')">${icon('scan')}扫营养表</button><button class="on" onclick="record()">${icon('pen')}手动记</button></div>
   </div>
+  ${shelfLink()}
   <div class="daily"><b>${day === today() ? '今天' : '当天'}记录 · ${logs.length} 条</b>${db.show && logs.length ? `<span>${missing === logs.length ? '暂无热量数据' : (missing ? '已估算部分合计' : '合计') + '约 ' + Math.round(total) + ' 千卡'}${missing ? ' · ' + missing + ' 条未估算' : ''}</span>` : ''}</div>
   ${
     logs
@@ -256,7 +264,7 @@ function diary() {
     ${x.photo ? `<button class="thumb" aria-label="放大记录照片" data-photo="${esc(x.photo)}">${icon('image')}</button>` : `<span class="thumb no-pic">${icon(x.scan === 'label' ? 'scan' : 'food')}</span>`}
     <div class="log-body"><small>${esc(x.meal)}${x.scan === 'label' ? ' · 营养表' : x.scan === 'plate' ? ' · 饭菜记录' : ''}</small>
     <h3>${esc(x.dishTitle || (x.items?.length > 1 ? x.items[0].n + ' 等 ' + x.items.length + ' 种食物' : x.n))}</h3>
-    <div class="detail-line">${x.items?.length > 1 ? esc(x.items.map(itemText).join(' · ')) : x.items ? esc(Nutrition.round(x.items[0].amount) + ' ' + Nutrition.units[x.items[0].unit]) : esc(x.qty) + ' 份'} ${db.show ? `<span>${shownEnergy(x.k ?? null)}</span>` : ''}</div>
+    <div class="detail-line">${x.items?.length > 1 ? esc(x.items.map(itemText).join(' · ')) : x.items ? esc((x.dishTitle && x.dishTitle !== x.items[0].n ? x.items[0].n + ' · ' : '') + portionText(x.items[0])) : esc(x.qty) + ' 份'} ${db.show ? `<span>${shownEnergy(x.k ?? null)}</span>` : ''}</div>
     ${x.note ? `<p class="muted memo">${esc(x.note)}</p>` : ''}</div>
     <button class="link edit-log" aria-label="编辑${esc(x.n)}" onclick="editLog(${Number(x.id)})">${icon('pen')}编辑</button>
   </article>`,
@@ -284,7 +292,7 @@ function saveLog(log) {
 }
 function removeLog(id) {
   const item = db.logs.find((l) => l.id === id);
-  if (!item || !confirm('删除这条日记和它保存的照片？')) return;
+  if (!item || !confirm('删除这条日记和它的拍照提醒？单独存为常吃的食物和缩略图会保留。')) return;
   const previous = db.logs;
   db.logs = previous.filter((x) => x.id !== id);
   if (!persist()) {
@@ -292,7 +300,7 @@ function removeLog(id) {
     alert('删除失败，请检查存储设置或刷新后再试。');
     return;
   }
-  if (item.photo) photoStore('delete', item.photo).catch(() => warn('日记已删除，但无法清理照片缓存。'));
+  clearUnusedPhoto(item.photo);
   closePop();
   closeScan();
   render();
@@ -302,9 +310,10 @@ function about() {
   pop(
     '估算与隐私说明',
     `<div class="about">
-    <h3>照片留在哪里？</h3><p>识别在设备上运行。${window.OfflineData ? '模型已内置，无需联网。' : '首次识别时浏览器会自动加载并缓存模型，无需安装应用。'}照片不会上传。保存日记时可以选择保留一张小图，原图不会保存。</p>
+    <h3>照片留在哪里？</h3><p>识别在设备上运行。${window.OfflineData ? '模型已内置，无需联网。' : '首次识别时浏览器会自动加载并缓存模型，无需安装应用。'}照片不会上传。保存日记或常吃食物时可以选择保留一张小图，原图不会保存。</p>
+    <p>「我的食物」自动整理吃过的饭菜和零食。单独存为常吃的食物会保留名称、份量、营养数据和你选中的缩略图。删除日记不会删除常吃，移除常吃也不影响已有日记。</p>
     <p>日记、收藏、评价和热量偏好只在当前浏览器中。共用浏览器的人也能看到。清除网站数据、使用无痕窗口、换设备或移动离线文件可能导致记录丢失。</p>
-    <p>如果勾选下次拍照提醒，会随这条日记在本机保存一组用于比对的照片特征。相似照片只会提示，由你决定是否采用。编辑日记时取消勾选并保存，或删除这条日记，就会移除这组特征。</p>
+    <p>勾选拍照提醒后，会随本次保存的日记或常吃食物在本机保留用于比对的照片特征。相似照片只会提示，由你决定是否采用。编辑时取消勾选并保存，或删除对应记录，就会移除这组特征。</p>
     <h3>热量怎么来的？</h3>
     <p>单张照片不能直接称重。食物名称来自图像匹配，克数按常见份量预填。按实际吃下的可食部分调整，留意生熟、骨头、酱料和用油。组合菜采用示例配方，可能使用相近食材替代。</p>
     <p>营养表由文字识别读取，需核对标示单位、食用份量和小数点。按 1 千卡 = 4.184 千焦换算，优先使用标签已标出的千卡数。数值仅供日常记录参考。</p>

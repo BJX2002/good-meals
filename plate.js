@@ -1,5 +1,5 @@
 'use strict';
-// Only an explicit opt-in on a saved diary entry keeps this compact local descriptor.
+// Only an explicit opt-in on a diary entry or saved food keeps this local descriptor.
 // No image, mask, EXIF, filename or map of the picture is stored in the descriptor.
 const PlateRecall = (() => {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
@@ -45,12 +45,51 @@ const PlateRecall = (() => {
 })();
 function rememberPanel() {
   const d = draft;
-  if (d.mode !== 'plate' || !(d.look || d.dishTitle) || !d.items.length) return '';
+  if (d.mode !== 'plate' || !d.items.length) return '';
+  const canLearn = !d.look && d.photo && (d.log || d.sourceFood);
+  const showTitle = d.remember || d.dishTitle || d.items.length > 1 || d.shelfOnly;
+  if (!d.look && !canLearn && !showTitle) return '';
   return `<div class="remember-dish">
-    ${d.look ? `<label class="check-line"><input type="checkbox" id="rememberPlate" ${d.remember ? 'checked' : ''} onchange="draft.remember=this.checked;$('memoryHint').hidden=!this.checked;$('dishTitle').hidden=!this.checked&&!draft.dishTitle">下次拍到时，提示我用这次的记录</label>` : ''}
-    <input id="dishTitle" type="text" aria-label="给这道菜起名" maxlength="50" placeholder="可以起个名字，比如我家的咖喱饭" value="${esc(d.dishTitle)}" ${d.remember || d.dishTitle ? '' : 'hidden'} oninput="draft.dishTitle=this.value">
-    <small id="memoryHint" ${d.remember ? '' : 'hidden'}>照片特征只留在本机。取消勾选后保存，或删除这条日记，即可移除。</small>
+    ${d.look || canLearn ? `<label class="check-line"><input type="checkbox" id="rememberPlate" ${d.remember ? 'checked' : ''} onchange="setPhotoReminder(this.checked)">下次拍到类似的，提醒我选这份</label>` : ''}
+    ${canLearn ? `<small id="learnHint" role="status">${d.learning ? '正在本机比对缩略图…' : '勾选后从缩略图提取特征。' + (window.OfflineData ? '' : '首次使用需要加载识别模型。')}</small>` : ''}
+    <input id="dishTitle" type="text" aria-label="给这道菜起名" maxlength="50" placeholder="选填昵称，比如我家早餐" value="${esc(d.dishTitle)}" ${showTitle ? '' : 'hidden'} oninput="draft.dishTitle=this.value">
+    <small id="memoryHint" ${d.remember ? '' : 'hidden'}>仅在本机保存比对用的照片特征。编辑时取消勾选并保存，或删除这条记录，即可移除。</small>
   </div>`;
+}
+// Older diary photos may have no descriptor. Read a thumbnail only when the
+// user opts in, without running a new classification over the edited fields.
+async function setPhotoReminder(on) {
+  const d = draft;
+  d.remember = on;
+  if (!on && d.learning) {
+    d.token++;
+    d.learning = false;
+    if (inference?.active) endEngine();
+  }
+  if (!on || d.look || !d.photo) return renderScan();
+  const token = ++d.token;
+  d.learning = true;
+  renderScan();
+  try {
+    const result = await analyzePhoto(d.photo, 'plate', (stage, done, total) => {
+      if (draft !== d || token !== d.token || !$('learnHint')) return;
+      $('learnHint').textContent = total
+        ? '正在准备本机识别 · ' + Math.round((100 * done) / total) + '%'
+        : '正在本机提取照片特征…';
+    });
+    if (draft !== d || token !== d.token) return;
+    d.look = PlateRecall.signature(result.feature);
+    if (!d.look) throw Error('missing descriptor');
+  } catch {
+    if (draft !== d || token !== d.token) return;
+    d.remember = false;
+  } finally {
+    if (draft === d && token === d.token) {
+      d.learning = false;
+      renderScan();
+      if (!d.look) showScanIssue('没能提取照片特征。可以再试，或直接保存食物。');
+    }
+  }
 }
 function matchPanel() {
   const previous = draft.similar;
@@ -191,7 +230,7 @@ function showPhotoHints() {
 }
 
 function markPortions(i, item) {
-  const portion = item.by === 'g' ? MealLibrary[item.id]?.g || 100 : 1;
+  const portion = foodPortion(item);
   const row = $('amount' + i)?.closest?.('.amount-row');
   row?.querySelectorAll('.portion-options button').forEach((button, index) => {
     button.setAttribute(

@@ -250,6 +250,9 @@
     }
     if (!net && portion && perPack && positive(perPack))
       net = { size: round(portion.size * perPack), sizeUnit: portion.sizeUnit };
+    // A pack weight can only be divided by a serving of the same dimension.
+    if (!perPack && net && portion && net.sizeUnit === portion.sizeUnit && positive(net.size / portion.size))
+      perPack = Number((net.size / portion.size).toFixed(6));
     const pairedChoices = pairColumns(bases, energies, portion, net);
     const ambiguous = energies.length > 1 || bases.length > 1;
     const by = bases.length === 1 ? bases[0].by : '';

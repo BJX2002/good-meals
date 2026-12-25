@@ -133,19 +133,19 @@ const assets={
   ],
   "foods": [
     {
-      "file": "data/foods-0-f1b5a91202.bin",
-      "length": 1004812,
-      "raw": 1081344,
-      "hash": "f1b5a91202371cd144059fb4a5db86af660e6322adcc1c5d5508a159af43d2a4",
+      "file": "data/foods-0-4bc8caadb5.bin",
+      "length": 1012448,
+      "raw": 1089536,
+      "hash": "4bc8caadb54ca97219eb13cb029829e40dbaa06372c1f7f16eba742f90f6b549",
       "gzip": true
     }
   ],
   "labels": [
     {
-      "file": "data/labels-0-9686fdd4f0.bin",
-      "length": 1741,
-      "raw": 4669,
-      "hash": "9686fdd4f0300b0fb6bd3a2760b7517fa21a3d4f6ff36b0d1b75f04545b42cfb",
+      "file": "data/labels-0-7625e463b8.bin",
+      "length": 1752,
+      "raw": 4701,
+      "hash": "7625e463b8fd613a839cb32666be1e4aab1eb2de191964e349aa873646b43bc9",
       "gzip": true
     }
   ],
@@ -332,7 +332,7 @@ async function model(buffer,keepShape=false) {
 }
 const parse=bytes=>JSON.parse(new TextDecoder().decode(bytes));
 async function start(mode){
-  importScripts(here('ort.wasm.min.js'),here('engine.js?v=photo3'));
+  importScripts(here('ort.wasm.min.js'),here('engine.js?v=foods4'));
   ort.env.wasm.numThreads=1;
   ort.env.wasm.proxy=false;
   ort.env.logLevel='error';
