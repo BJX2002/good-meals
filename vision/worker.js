@@ -133,19 +133,19 @@ const assets={
   ],
   "foods": [
     {
-      "file": "data/foods-0-c5a739bc66.bin",
-      "length": 551867,
-      "raw": 593920,
-      "hash": "c5a739bc665d25f403c3fd1a8b8d8ef62c3d29521cda3cc54948df6ee97a7544",
+      "file": "data/foods-0-f1b5a91202.bin",
+      "length": 1004812,
+      "raw": 1081344,
+      "hash": "f1b5a91202371cd144059fb4a5db86af660e6322adcc1c5d5508a159af43d2a4",
       "gzip": true
     }
   ],
   "labels": [
     {
-      "file": "data/labels-0-895fc039f6.bin",
-      "length": 994,
-      "raw": 2466,
-      "hash": "895fc039f6fbe951a593d6de9d57be70dee337ff024c6809423c1019ca3e77db",
+      "file": "data/labels-0-9686fdd4f0.bin",
+      "length": 1741,
+      "raw": 4669,
+      "hash": "9686fdd4f0300b0fb6bd3a2760b7517fa21a3d4f6ff36b0d1b75f04545b42cfb",
       "gzip": true
     }
   ],
@@ -332,7 +332,7 @@ async function model(buffer,keepShape=false) {
 }
 const parse=bytes=>JSON.parse(new TextDecoder().decode(bytes));
 async function start(mode){
-  importScripts(here('ort.wasm.min.js'),here('engine.js'));
+  importScripts(here('ort.wasm.min.js'),here('engine.js?v=photo3'));
   ort.env.wasm.numThreads=1;
   ort.env.wasm.proxy=false;
   ort.env.logLevel='error';
@@ -343,7 +343,7 @@ async function start(mode){
   if(mode==='plate'){
     const infer=await model(files.plate);
     const labels=parse(files.labels),vectors=new Float32Array(files.foods.buffer);
-    return im=>VisionEngine.classify(im,infer,labels,vectors,report);
+    return (im,focus)=>VisionEngine.classify(im,infer,labels,vectors,report,focus);
   }
   const det=await model(files.det),rec=await model(files.rec,true),dict=parse(files.dictionary);
   return im=>VisionEngine.recognize(im,det,rec,dict,report);
@@ -356,7 +356,7 @@ self.onmessage=async({data})=>{
       ort.env.wasm.wasmBinary=undefined;
     }
     report('scanning');
-    const result=await analyze(data.im);
+    const result=await analyze(data.im,data.focus);
     self.postMessage({ticket,result});
   }catch{
     self.postMessage({ticket,failed:true});

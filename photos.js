@@ -173,10 +173,10 @@ function endEngine() {
 function makeEngine(mode) {
   // The offline document materializes only the files the chosen tool needs.
   const files = window.OfflineData?.filesFor(mode) || null;
-  const worker = new Worker(files?.['worker.js'] || 'vision/worker.js');
+  const worker = new Worker(files?.['worker.js'] || 'vision/worker.js?v=photo3');
   return { mode, worker, files };
 }
-function analyzePhoto(canvas, mode, progress) {
+function analyzePhoto(canvas, mode, progress, focus=false) {
   clearTimeout(engineTimer);
   if (inference && (inference.mode !== mode || inference.active)) endEngine();
   if (!inference) inference = makeEngine(mode);
@@ -211,6 +211,6 @@ function analyzePhoto(canvas, mode, progress) {
     };
     current.worker.onerror = failed;
     current.worker.onmessageerror = failed;
-    current.worker.postMessage({ mode, im: { w, h, data }, ticket, files: current.files }, [data.buffer]);
+    current.worker.postMessage({ mode, im: { w, h, data }, ticket, focus, files: current.files }, [data.buffer]);
   });
 }

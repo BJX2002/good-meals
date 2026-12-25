@@ -95,6 +95,12 @@ function go(p, updateURL = true) {
   render();
   scrollTo(0, 0);
 }
+function openCameraLink() {
+  const mode=location.hash==='#photo'?'plate':location.hash==='#label'?'label':'';
+  if (!mode) return;
+  // Opening a link must never request camera permission on its own.
+  openScan(mode);
+}
 function startKitchen() {
   readDB();
   page = Math.max(0, pageKeys.indexOf(location.hash.slice(1)));
@@ -103,6 +109,7 @@ function startKitchen() {
     closePop();
     if ($('scanDialog').open) closeScan();
     go(Math.max(0, pageKeys.indexOf(location.hash.slice(1))), false);
+    openCameraLink();
   });
   window.addEventListener('storage', (e) => {
     if (e.key !== key && e.key !== null) return;
@@ -114,6 +121,7 @@ function startKitchen() {
     } else warn('这台设备上的数据已经改变，请刷新页面。');
   });
   initScan();
+  openCameraLink();
 }
 function render() {
   const count = Object.values(db.basket).reduce((a, b) => a + b, 0);
@@ -247,7 +255,7 @@ function diary() {
         (x) => `<article class="box entry">
     ${x.photo ? `<button class="thumb" aria-label="放大记录照片" data-photo="${esc(x.photo)}">${icon('image')}</button>` : `<span class="thumb no-pic">${icon(x.scan === 'label' ? 'scan' : 'food')}</span>`}
     <div class="log-body"><small>${esc(x.meal)}${x.scan === 'label' ? ' · 营养表' : x.scan === 'plate' ? ' · 饭菜记录' : ''}</small>
-    <h3>${esc(x.items?.length > 1 ? x.items[0].n + ' 等 ' + x.items.length + ' 种食物' : x.n)}</h3>
+    <h3>${esc(x.dishTitle || (x.items?.length > 1 ? x.items[0].n + ' 等 ' + x.items.length + ' 种食物' : x.n))}</h3>
     <div class="detail-line">${x.items?.length > 1 ? esc(x.items.map(itemText).join(' · ')) : x.items ? esc(Nutrition.round(x.items[0].amount) + ' ' + Nutrition.units[x.items[0].unit]) : esc(x.qty) + ' 份'} ${db.show ? `<span>${shownEnergy(x.k ?? null)}</span>` : ''}</div>
     ${x.note ? `<p class="muted memo">${esc(x.note)}</p>` : ''}</div>
     <button class="link edit-log" aria-label="编辑${esc(x.n)}" onclick="editLog(${Number(x.id)})">${icon('pen')}编辑</button>
@@ -296,6 +304,7 @@ function about() {
     `<div class="about">
     <h3>照片留在哪里？</h3><p>识别在设备上运行。${window.OfflineData ? '模型已内置，无需联网。' : '首次识别时浏览器会自动加载并缓存模型，无需安装应用。'}照片不会上传。保存日记时可以选择保留一张小图，原图不会保存。</p>
     <p>日记、收藏、评价和热量偏好只在当前浏览器中。共用浏览器的人也能看到。清除网站数据、使用无痕窗口、换设备或移动离线文件可能导致记录丢失。</p>
+    <p>如果勾选下次拍照提醒，会随这条日记在本机保存一组用于比对的照片特征。相似照片只会提示，由你决定是否采用。编辑日记时取消勾选并保存，或删除这条日记，就会移除这组特征。</p>
     <h3>热量怎么来的？</h3>
     <p>单张照片不能直接称重。食物名称来自图像匹配，克数按常见份量预填。按实际吃下的可食部分调整，留意生熟、骨头、酱料和用油。组合菜采用示例配方，可能使用相近食材替代。</p>
     <p>营养表由文字识别读取，需核对标示单位、食用份量和小数点。按 1 千卡 = 4.184 千焦换算，优先使用标签已标出的千卡数。数值仅供日常记录参考。</p>

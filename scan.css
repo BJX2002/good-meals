@@ -569,6 +569,121 @@ button#previewFrame canvas {
   width: 100%;
   font-size: 0.94rem;
 }
+.add-food-buttons,
+.choice-heading,
+.auto-up {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.add-food-buttons .add-food {
+  flex: 1;
+  min-height: 44px;
+}
+.frame-food {
+  border-style: solid;
+  background: #eaf4e5;
+}
+.auto-up {
+  margin: 0 0 0.6rem;
+  font-size: 0.88rem;
+  color: var(--green);
+}
+.recognition-match {
+  display: grid;
+  gap: 0.4rem;
+  background: #fff6dc;
+  border: 1px solid #f3dfae;
+  border-radius: 16px;
+  padding: 0.9rem 1rem;
+  margin: 0.1rem 0 0.75rem;
+  overflow-wrap: anywhere;
+}
+.recognition-match b {
+  min-width: 0;
+  font-size: 1.03rem;
+}
+.recognition-match > span,
+.other-plates small {
+  font-size: 0.84rem;
+  color: #62654b;
+}
+.recognition-match .dark {
+  justify-self: start;
+  margin: 0.35rem 0 0;
+  padding: 0.4rem 0.9rem;
+  font-size: 0.93rem;
+}
+.recognition-match .option-set {
+  margin: 0.3rem 0;
+}
+.recognition-match .chip {
+  background: white;
+}
+.choice-heading b {
+  flex: 1;
+}
+.included {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: #61532c;
+}
+.included .on {
+  font-size: 0.84rem;
+  min-height: 38px;
+  padding: 0.42rem 0.68rem;
+}
+#choicePreview canvas,
+.food-spot canvas {
+  display: block;
+  width: 46px;
+  height: 46px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.food-spot canvas {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+.other-plates .food-spot {
+  padding: 0.25rem 0.8rem 0.25rem 0.25rem;
+  gap: 0.4rem;
+}
+.other-plates small {
+  display: inline-block;
+  margin-left: 0.4rem;
+}
+.remember-dish {
+  margin: 0.95rem 0 0.15rem;
+}
+.remember-dish small {
+  display: block;
+  margin-left: 1.75rem;
+  line-height: 1.45;
+  color: var(--faded);
+}
+.remember-dish small[hidden] {
+  display: none;
+}
+.remember-dish input {
+  flex-shrink: 0;
+}
+.remember-dish #dishTitle {
+  margin: 0.3rem 0 0.55rem;
+}
+.remember-dish #dishTitle[hidden] {
+  display: none;
+}
+.portion-options button {
+  padding: 0.4rem 0.55rem;
+}
+.portion-options [aria-pressed='true'] {
+  background: #d8ecd5;
+  color: var(--dark);
+  border-color: #9fc4a1;
+}
 .food-search {
   margin: 0.55rem 0;
 }
@@ -790,6 +905,26 @@ button#previewFrame canvas {
   }
   #scanTotal strong {
     font-size: 1.14rem;
+  }
+}
+@media (max-width: 435px), (min-width: 721px) and (max-width: 875px) {
+  .food-row .amount-row {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.46rem;
+  }
+  .portion-options {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .portion-options button {
+    min-height: 37px;
+  }
+  .food-row .with-unit input {
+    width: 100%;
+  }
+  .food-row .with-unit span {
+    flex-shrink: 0;
   }
 }
 @media (max-width: 380px) {

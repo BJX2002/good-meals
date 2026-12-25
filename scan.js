@@ -46,6 +46,9 @@ function defaultDraft(mode, log) {
     meal: log?.meal || mealDefault(),
     note: log?.note || '',
     log,
+    look: log?.plateLook || '',
+    remember: !!log?.plateLook,
+    dishTitle: log?.dishTitle || '',
     photo: null,
     keep: log ? !!log.photo : mode === 'plate',
     original: null,
@@ -62,6 +65,7 @@ function initScan() {
   const dialog = $('scanDialog');
   dialog.addEventListener('cancel', (e) => {
     e.preventDefault();
+    if (draft?.adding) return stopExtra();
     closeScan();
   });
   window.addEventListener('pagehide', () => {
@@ -133,6 +137,7 @@ function openScan(mode, log) {
   }
 }
 function backToInput() {
+  if (draft?.adding) return stopExtra();
   stopStream();
   if (inference?.active) endEngine();
   draft.token++;
@@ -140,6 +145,17 @@ function backToInput() {
   draft.issue = '';
   draft.photo = null;
   draft.original = null;
+  Object.assign(draft, {
+    look: '',
+    remember: false,
+    dishTitle: '',
+    more: null,
+    spots: [],
+    similar: null,
+    recalled: false,
+    tile: null,
+    turned: false,
+  });
   renderScan();
 }
 function switchMode(mode) {
@@ -170,7 +186,9 @@ function renderScan() {
       : stage === 'camera'
         ? '拍照'
         : stage === 'crop'
-          ? '框选识别区域'
+          ? draft.adding
+            ? '再框一道菜'
+            : '框选识别区域'
           : plate
             ? '拍照记一餐'
             : '扫营养表';
@@ -184,19 +202,23 @@ function renderScan() {
     body = `<div class="shoot"><video autoplay playsinline muted id="feed"></video><p>${plate ? '将食物放在画面中央。' : '靠近标签，让表头、单位和能量行都清晰可见。'}</p><div class="row"><button class="on" onclick="backToInput()">取消</button><button class="dark" onclick="shutter()">${icon('camera')}拍下照片</button></div></div>`;
   if (stage === 'working')
     body = `<div class="progress-photo" id="previewFrame"></div><div class="progress-area"><strong id="scanStatus" role="status">正在处理图片…</strong><progress id="loading" max="100"></progress><span class="muted" id="loadNote">照片只在本机处理</span>
-    <div class="actions"><button class="on" onclick="backToInput()">取消识别</button><button class="link" onclick="manualScan()">直接填写</button></div></div>`;
+    <div class="actions"><button class="on" onclick="backToInput()">取消识别</button>${draft.adding ? '' : '<button class="link" onclick="manualScan()">直接填写</button>'}</div></div>`;
   if (stage === 'review') body = reviewPanel();
   if (stage === 'crop') body = cropPanel();
-  dialog.innerHTML = `<div class="row scan-head"><h2 id="scanTitle">${title}</h2><div class="sub">${review ? eyeButton('scanEnergy()') : ''}<button type="button" class="icon-btn" aria-label="关闭拍照记录" onclick="closeScan()">${icon('close')}</button></div></div>
+  dialog.innerHTML = `<div class="row scan-head"><h2 id="scanTitle">${title}</h2><div class="sub">${review ? eyeButton('scanEnergy()') : ''}<button type="button" class="icon-btn" aria-label="${draft.adding ? '返回这一餐' : '关闭拍照记录'}" onclick="${draft.adding ? 'stopExtra()' : 'closeScan()'}">${icon('close')}</button></div></div>
     <div class="scan-scroll">${body}</div>${review ? savePanel() : ''}${pickFileInputs()}`;
   if (review && $('foodFind')) filterFood('');
   if (!switched) dialog.querySelector('.scan-scroll').scrollTop = previous;
   if ($('previewFrame') && draft.photo) {
-    const view = canvasPhoto(draft.photo, stage === 'working' ? 700 : 1000);
+    const view = canvasPhoto(
+      draft.adding && draft.tile ? draft.tile : draft.photo,
+      stage === 'working' ? 700 : 1000,
+    );
     $('previewFrame').append(view);
   }
   if (stage === 'crop') setupCrop();
   if (review) {
+    showPhotoHints();
     $('when').oninput = (e) => {
       draft.day = e.target.value;
     };
@@ -214,7 +236,7 @@ function inputPanel() {
     <div class="drop-area" id="uploadArea">
       <div class="scan-spot">${icon(plate ? 'camera' : 'scan')}</div>
       <h3>${plate ? '拍下这餐吃了什么' : '对准包装上的营养表'}</h3>
-      <p>${plate ? '让食物占满画面，餐盘尽量拍全。' : '拍清每份或每 100 克的表头、能量数值和单位。'}</p>
+      <p>${plate ? '从上方拍全餐盘。多道菜可以分开框选。' : '拍清表头、能量和单位，横着拍也能自动转正。'}</p>
       <div class="actions"><button class="dark" onclick="launchCamera()">${icon('camera')}拍照</button><button class="white" onclick="$('album').click()">${icon('image')}从相册选</button></div>
       <small class="drag-text">也可以把照片拖到这里，或直接粘贴</small>
     </div>
@@ -223,7 +245,7 @@ function inputPanel() {
       <button class="link" onclick="manualScan()">${icon('pen')}${plate ? '手动选食物' : '手动填标签'}</button></div>
     ${!plate ? `<details><summary>粘贴营养表文字</summary><textarea aria-label="营养表文字" id="pasteNutrition" maxlength="5000" placeholder="每 100 克&#10;能量 2150 千焦"></textarea><button class="on" onclick="readTextLabel()">读取文字</button></details>` : ''}
     ${/MicroMessenger|QQ\//i.test(navigator.userAgent)?'<p class="muted">若无法拍照，可从相册选择，或用右上角菜单在系统浏览器打开。</p>':''}
-    <div class="hint">${icon('lock')}<span>照片不上传。${window.OfflineData ? '离线识别，无需联网。' : '首次识别会自动加载约 ' + (plate ? '35' : '18') + ' MB，建议使用 Wi-Fi。'}</span></div>
+    <div class="hint">${icon('lock')}<span>照片不上传。${window.OfflineData ? '离线识别，无需联网。' : '首次识别会自动加载约 ' + (plate ? '36' : '18') + ' MB，建议使用 Wi-Fi。'}</span></div>
   </div>`;
 }
 async function launchCamera() {
@@ -323,6 +345,7 @@ function updateProgress(stage, done, total) {
     scanning: draft.mode === 'plate' ? '正在辨认食物' : '正在定位标签文字',
     checking: '检查餐盘里的其他食物',
     reading: '正在读取营养表',
+    orienting: '正在校正营养表方向',
   };
   const p = $('loading'),
     pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : null;
@@ -353,6 +376,15 @@ async function beginAnalysis(canvas, keepOriginal = false) {
     issue: '',
     weak: false,
     maybeLabel: false,
+    spots: [],
+    look: '',
+    remember: false,
+    dishTitle: '',
+    recalled: false,
+    similar: null,
+    more: null,
+    tile: null,
+    turned: false,
     search: false,
     openIndex: -1,
   });
@@ -363,6 +395,9 @@ async function beginAnalysis(canvas, keepOriginal = false) {
     });
     if (draft !== current || token !== current.token) return;
     if (current.mode === 'plate') {
+      current.look = PlateRecall.signature(result.feature);
+      current.similar = PlateRecall.find(current.look, db.logs);
+      current.spots = result.spots || [];
       if (result.reject) {
         current.issue = result.maybeLabel
           ? '这张图更像包装，请试试「扫营养表」。'
@@ -374,7 +409,13 @@ async function beginAnalysis(canvas, keepOriginal = false) {
         current.weak = result.weak;
         current.items = [libraryItem(result.picks[0])];
       }
-    } else handleLabel(result.text);
+    } else {
+      if (result.rotation) {
+        current.photo = canvasPhoto(canvas, 1600, result.rotation);
+        current.turned = true;
+      }
+      handleLabel(result.text);
+    }
   } catch (err) {
     if (current !== draft || token !== current.token) return;
     endEngine();
@@ -418,18 +459,18 @@ function reanalyze(action) {
 }
 function cropPanel() {
   return `<div class="crop-pane">
-    <p>拖动方框选取区域，拖动四角调整大小。${draft.mode === 'label' ? '记得包括表头和能量行。' : '尽量只框住一道菜。'}</p>
+    <p>拖动方框选取区域，拖动四角调整大小。${draft.mode === 'label' ? '记得包括表头和能量行。' : draft.adding ? '框住新的一道菜，之前选好的都会保留。' : '尽量只框住一道菜。'}</p>
     <div class="crop-bounds"><div id="cropSource"><div id="cropBox" tabindex="0" aria-label="裁剪框，方向键移动，按住 Shift 调整大小">
       ${['nw', 'ne', 'sw', 'se'].map((c) => `<span class="${c}" data-corner="${c}"></span>`).join('')}
     </div></div></div>
-    <div class="row"><button class="on" onclick="draft.stage='review';renderScan()">取消</button><button class="dark" onclick="applyCrop()">识别选中区域</button></div></div>`;
+    <div class="row"><button class="on" onclick="stopExtra()">取消</button><button class="dark" onclick="applyCrop()">识别选中区域</button></div></div>`;
 }
 function setupCrop() {
   const host = $('cropSource'),
     box = $('cropBox'),
     image = canvasPhoto(draft.photo, 1100);
   host.prepend(image);
-  draft.cut = { x: 0.07, y: 0.08, w: 0.86, h: 0.84 };
+  draft.cut = draft.adding ? { x: 0.24, y: 0.24, w: 0.52, h: 0.52 } : { x: 0.07, y: 0.08, w: 0.86, h: 0.84 };
   const clamp = (x, a, b) => Math.max(a, Math.min(x, b));
   let drag = null;
   function paint() {
@@ -494,10 +535,14 @@ function setupCrop() {
 function applyCrop() {
   const { x, y, w, h } = draft.cut,
     canvas = draft.photo;
-  beginAnalysis(
-    canvasPhoto(canvas, 1600, 0, [x * canvas.width, y * canvas.height, w * canvas.width, h * canvas.height]),
-    true,
-  );
+  const part = canvasPhoto(canvas, 1600, 0, [
+    x * canvas.width,
+    y * canvas.height,
+    w * canvas.width,
+    h * canvas.height,
+  ]);
+  if (draft.adding) return scanExtra(part);
+  beginAnalysis(part, true);
 }
 function scanEnergy() {
   switchEnergy();
@@ -514,7 +559,7 @@ function reviewPanel() {
         ? `<div class="image-actions">
       <button class="link" onclick="backToInput()">${icon('camera')}换照片</button>
       <button class="link" onclick="reanalyze('rotate')">${icon('rotate')}旋转</button>
-      <button class="link" onclick="reanalyze('crop')">${icon('crop')}框选</button>
+      <button class="link" onclick="reanalyze('crop')">${icon('crop')}框选重认</button>
       ${draft.photo !== draft.original ? `<button class="link" onclick="reanalyze('restore')">原图</button>` : ''}
     </div>`
         : ''
@@ -535,6 +580,7 @@ function reviewPanel() {
       </div>`
           : ''
       }
+      ${draft.turned ? `<p class="auto-up">${icon('rotate')}营养表已自动转正</p>` : ''}
       ${plate ? foodReview() : labelReview()}
       <div class="form-end">
         ${whenFields(draft)}
@@ -560,6 +606,7 @@ function refreshTotal() {
   $('saveError').hidden = true;
   const summary = Nutrition.totals(draft.items);
   draft.items.forEach((entry, i) => {
+    if (draft.mode === 'plate') markPortions(i, entry);
     if ($('foodTotal' + i)) $('foodTotal' + i).textContent = shownEnergy(Nutrition.compute(entry));
   });
   let html = `<span>${icon('lock')}只记在本机</span>`;
@@ -591,6 +638,8 @@ function foodReview() {
     (id) => !active.has(id) && !Object.keys(MealLibrary[id]?.recipe || {}).some((k) => active.has(k)),
   );
   return `<div class="meal-editor">
+    ${matchPanel()}
+    ${extraResult()}
     ${d.picks.length ? `<p class="review-guide">${d.weak ? '有几道菜看起来很像，请确认菜名。' : '请核对菜名和实际份量。'}克数按常见份量预填，照片无法称重。</p>` : ''}
     <div class="food-items">${d.items.map((it, i) => foodRow(it, i)).join('')}</div>
     ${
@@ -601,8 +650,9 @@ function foodReview() {
             .join('')}</div>`
         : ''
     }
-    ${extra.length ? `<div class="option-set"><span>还有这些吗？</span>${extra.map((id) => chip(id, 'appendItem', '＋ ')).join('')}</div>` : ''}
-    ${d.openIndex === -1 && d.search ? searchArea() : `<button class="add-food" onclick="openFoodSearch(-1)">${icon('plus')}${d.items.length ? '添加其他食物' : '选择食物或输入菜名'}</button>`}
+    ${spotChips(extra)}
+    ${d.openIndex === -1 && d.search ? searchArea() : `<div class="add-food-buttons">${d.photo && !d.log && d.items.length ? `<button class="add-food frame-food" onclick="startExtra()">${icon('crop')}再框一道</button>` : ''}<button class="add-food" onclick="openFoodSearch(-1)">${icon('plus')}${d.items.length ? '手动加菜' : '选择食物或输入菜名'}</button></div>`}
+    ${rememberPanel()}
   </div>`;
 }
 function foodRow(item, i) {
@@ -628,7 +678,17 @@ function foodRow(item, i) {
     ${draft.search && draft.openIndex === i ? searchArea() : ''}
     <div class="row amount-row">
       <div class="with-unit">${numberField('实际食用量（' + item.n + '）', item.amount, p + '.amount=this.value', 'id="amount' + i + '"')}<span>${grams ? '克' : '份'}</span></div>
-      <div class="quick"><button type="button" onclick="adjustAmount(${i},${portion / 2})">半份</button><button type="button" onclick="adjustAmount(${i},${portion})">一份</button><button type="button" onclick="adjustAmount(${i},${portion * 2})">两份</button></div>
+      <div class="quick portion-options">${[
+        [1 / 3, '⅓ 份'],
+        [0.5, '半份'],
+        [1, '一份'],
+        [2, '两份'],
+      ]
+        .map(
+          ([factor, label]) =>
+            `<button type="button" aria-pressed="${Math.abs(item.amount - portion * factor) < 0.005}" onclick="adjustAmount(${i},${Number((portion * factor).toFixed(grams ? 2 : 4))})">${label}</button>`,
+        )
+        .join('')}</div>
     </div>
     <div class="row source-line"><span>${hint}${grams ? ' · 一份 ' + portion + ' 克' : ''}</span>${db.show ? `<strong id="foodTotal${i}"></strong>` : ''}</div>
     ${
@@ -950,6 +1010,8 @@ async function storeScan() {
     k: total.k,
     note: d.note.trim(),
   };
+  if (d.mode === 'plate' && d.remember && d.look) log.plateLook = d.look;
+  if (d.mode === 'plate' && d.dishTitle?.trim()) log.dishTitle = d.dishTitle.trim().slice(0, 50);
   d.saving = true;
   $('saveScan').disabled = true;
   let added = null;
