@@ -1,0 +1,858 @@
+/* The two kitchen views use the same colors, photos and tactile controls. */
+.wk-repeat {
+  width: 100%;
+  background: var(--leaf);
+  color: var(--green);
+  font-size: 0.9rem;
+  min-height: 42px;
+  padding: 0.45rem 0.85rem;
+}
+.wk-repeat .ico {
+  height: 1rem;
+  width: 1rem;
+}
+.wk-switch,
+.wk-choice,
+.wk-numbers,
+.wk-tabs,
+.wk-row,
+.wk-dates,
+.wk-with,
+.wk-day-name,
+.wk-edit,
+.wk-meal-line,
+.wk-pics,
+.wk-edit-link,
+.wk-tally,
+.wk-tally > div,
+.wk-actions,
+.wk-shortcuts,
+.wk-boxitem > button:first-child,
+.wk-selected > div,
+.wk-selected > div > div,
+.wk-preview {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.wk-switch,
+.wk-numbers,
+.wk-tabs,
+.wk-choice {
+  background: #edf0e9;
+  border-radius: 999px;
+  padding: 4px;
+  gap: 2px;
+}
+.wk-switch {
+  margin: 0 0 1.14rem;
+  width: fit-content;
+}
+.wk-switch button,
+.wk-numbers button,
+.wk-tabs button,
+.wk-choice button {
+  min-height: 38px;
+  color: #4d6858;
+  padding: 0.46rem 1rem;
+  font-size: 0.94rem;
+  flex: 1;
+}
+.wk-switch button[aria-pressed='true'] {
+  background: var(--green);
+  color: white;
+}
+.wk-numbers button[aria-pressed='true'],
+.wk-tabs button[aria-pressed='true'],
+.wk-choice button[aria-pressed='true'] {
+  background: #fff;
+  color: var(--green);
+  box-shadow: 0 2px 6px #193e2912;
+  font-weight: 720;
+}
+.wk-row,
+.wk-tally,
+.wk-edit,
+.wk-shortcuts {
+  justify-content: space-between;
+}
+.wk-page,
+.wk-modal {
+  --gray: #566d60;
+  --border: #e1e8df;
+}
+.wk-banner {
+  border-radius: 24px;
+  background: linear-gradient(112deg, #174b36, #216447);
+  color: #fffdf1;
+  position: relative;
+  padding: 1.35rem 1.65rem;
+  isolation: isolate;
+  overflow: hidden;
+}
+.wk-banner:before,
+.wk-banner:after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  width: 20rem;
+  height: 20rem;
+  right: 3rem;
+  top: -2.8rem;
+  border-radius: 50%;
+  border: 1px solid #bcdfaa28;
+  box-shadow:
+    0 0 0 1rem #b5de9c10,
+    0 0 0 2.8rem #b5de9c09;
+}
+.wk-banner:after {
+  width: 10rem;
+  height: 10rem;
+  top: 42%;
+  right: 18%;
+  background: #bbd98706;
+}
+.wk-dates {
+  gap: 0.32rem;
+  font-size: 0.98rem;
+  font-weight: 560;
+}
+.wk-dates .icon-btn {
+  background: #ffffff16;
+  color: white;
+  width: 38px;
+  height: 38px;
+  min-height: 38px;
+}
+.wk-dates .icon-btn:hover {
+  background: #ffffff29;
+}
+.wk-dates .ico,
+.wk-btn .ico,
+.wk-edit-link .ico {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.wk-banner h2 {
+  font-size: 2.12rem;
+  margin: 0.68rem 0 0.28rem;
+  letter-spacing: 0.025em;
+  color: #fffdf8;
+}
+.wk-banner h2 span {
+  color: var(--sun);
+}
+.wk-meta {
+  font-size: 1rem;
+  color: #e9f5df;
+}
+.wk-badge {
+  position: absolute;
+  bottom: 1.5rem;
+  right: 1.75rem;
+  color: #cde2ca;
+  font-size: 0.85rem;
+}
+.wk-use,
+.wk-use:hover {
+  margin-left: 0.5rem;
+  min-height: 32px;
+  background: #ffffff1e;
+  color: white;
+  font-size: 0.84rem;
+  padding: 0.22rem 0.68rem;
+}
+.wk-btn,
+.wk-actions button {
+  padding: 0.5rem 0.9rem;
+  min-height: 40px;
+  font-size: 0.92rem;
+  gap: 0.3rem;
+}
+.wk-choose,
+.wk-choose:hover {
+  background: var(--sun);
+  color: #313f22;
+}
+.wk-tabs {
+  width: min(510px, 100%);
+  margin: 1.15rem 0 0.9rem;
+}
+.wk-tabs button {
+  min-height: 42px;
+  font-size: 1rem;
+}
+.wk-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 1.2rem;
+}
+.wk-days,
+.wk-side {
+  display: grid;
+  gap: 0.72rem;
+  min-width: 0;
+}
+.wk-card {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+  min-width: 0;
+}
+.wk-size {
+  padding: 0 0.28rem;
+  color: var(--gray);
+  font-size: 0.93rem;
+}
+.wk-numbers {
+  padding: 3px;
+  gap: 1px;
+}
+.wk-numbers button {
+  font-size: 0.9rem;
+  min-height: 34px;
+  min-width: 56px;
+  padding: 0.24rem 0.72rem;
+}
+.wk-size .wk-numbers button[aria-pressed='true'] {
+  color: white;
+  background: var(--green);
+}
+.wk-day {
+  padding: 0.75rem 1.1rem 0.84rem;
+}
+.wk-day-name {
+  color: var(--gray);
+  font-size: 0.88rem;
+}
+.wk-day-name b {
+  font-size: 1.08rem;
+  color: var(--ink);
+}
+.wk-day-name em {
+  font-style: normal;
+  background: #fff0c4;
+  color: #725421;
+  padding: 0.1rem 0.44rem;
+  border-radius: 0.5rem;
+}
+.wk-edit,
+.wk-boxitem > button:first-child {
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+  padding: 0.28rem 0 0.1rem;
+  font-size: 1rem;
+  line-height: 1.45;
+  gap: 0.3rem;
+  border-radius: 14px;
+}
+.wk-edit > span:first-child,
+.wk-meal-line > span:last-child,
+.wk-tally > div > span,
+.wk-boxitem > button b,
+.wk-job-content > div,
+.wk-selected > div > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.wk-meal-line {
+  gap: 0.84rem;
+}
+.wk-meal-line + .wk-meal-line {
+  margin-top: 0.55rem;
+}
+.wk-edit-link {
+  flex: none;
+  font-size: 0.87rem;
+  color: var(--green);
+  gap: 0.16rem;
+}
+.wk-sub {
+  font-weight: 450;
+  font-size: 0.88rem;
+  color: var(--gray);
+  display: block;
+  margin-top: 0.14rem;
+}
+.wk-pics {
+  flex: none;
+  gap: 0;
+  min-width: 64px;
+  position: relative;
+}
+.wk-pics .small-plate,
+.wk-pics .small-plate:hover {
+  height: 60px;
+  width: 60px;
+  border-radius: 50%;
+}
+.wk-pics .small-plate + .small-plate {
+  height: 42px;
+  width: 42px;
+  margin-left: -1.42rem;
+  align-self: flex-end;
+  outline: 2px solid white;
+}
+.wk-list,
+.wk-share {
+  padding: 1.18rem 1.32rem;
+}
+.wk-tally {
+  padding: 0.55rem 0;
+  gap: 1rem;
+  border-top: 1px solid #e9eee8;
+}
+.wk-tally > div {
+  min-width: 0;
+  gap: 0.74rem;
+  font-weight: 570;
+}
+.wk-tally > b {
+  flex: none;
+}
+.wk-tally .small-plate,
+.wk-tally .small-plate:hover {
+  width: 48px;
+  height: 48px;
+  border-radius: 13px;
+}
+.wk-help,
+.wk-tip p,
+.wk-note,
+.wk-alert {
+  font-size: 0.9rem;
+  font-weight: 440;
+  color: var(--gray);
+  line-height: 1.65;
+  margin: 0.55rem 0;
+}
+.wk-help.wk-with {
+  align-items: flex-start;
+}
+.wk-help.wk-with .ico {
+  flex: none;
+  margin-top: 0.1rem;
+}
+.wk-wide {
+  width: 100%;
+  margin-top: 0.75rem;
+}
+.wk-list small,
+.wk-modal small {
+  font-weight: 460;
+  font-size: 0.83rem;
+  color: var(--gray);
+}
+.wk-share {
+  background: #f0f5e9;
+  border-color: transparent;
+}
+.wk-wishes {
+  background: #f2f6ee;
+}
+.wk-cook {
+  grid-template-columns: minmax(0, 0.91fr) minmax(0, 1.32fr);
+}
+.wk-cook .prep-modes {
+  margin: 1rem 0;
+}
+.wk-duration {
+  font-size: 1.14rem;
+  margin: 0.8rem 0 0.5rem;
+  font-weight: 700;
+}
+.wk-alert,
+#wkAlert:not(:empty) {
+  padding: 0.55rem 0.75rem;
+  background: #fff4dc;
+  color: #794913;
+  border-radius: 12px;
+}
+.wk-jobs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.wk-job {
+  border-top: 1px solid var(--border);
+  padding: 0.96rem 0 0.5rem;
+}
+.wk-job:first-child {
+  border: 0;
+}
+.wk-cook-time {
+  flex-wrap: wrap;
+  color: var(--green);
+}
+.wk-cook-time span {
+  font-size: 0.8rem;
+  background: var(--tint);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  border-radius: 10px;
+  gap: 0.24rem;
+  font-weight: 610;
+  padding: 0.2rem 0.55rem;
+}
+.wk-cook-time .ico {
+  height: 1rem;
+  width: 1rem;
+}
+.wk-job-content {
+  gap: 0.78rem;
+  margin: 0.58rem 0;
+  line-height: 1.55;
+}
+.wk-job-content p {
+  margin: 0.14rem 0;
+  font-size: 0.91rem;
+}
+.wk-job-content small {
+  display: block;
+}
+.wk-done {
+  background: #f3f5f0;
+  min-height: 38px;
+  gap: 0.32rem;
+  padding: 0.48rem 0.8rem;
+  font-size: 0.87rem;
+}
+.wk-done i,
+.wk-done .ico {
+  width: 1.04rem;
+  height: 1.04rem;
+  border-radius: 50%;
+}
+.wk-done i {
+  border: 1px solid #9db4a7;
+  background: #fff;
+}
+.wk-done[aria-pressed='true'] {
+  color: var(--green);
+  background: var(--leaf);
+}
+.wk-done[aria-pressed='true'] .ico {
+  background: var(--green);
+  color: white;
+  padding: 2px;
+}
+.wk-note {
+  margin: 0.55rem 0 0;
+}
+.wk-note summary {
+  color: var(--green);
+  font-weight: 610;
+}
+.wk-note a {
+  color: var(--green);
+  text-underline-offset: 0.15rem;
+}
+.wk-night-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.84rem;
+}
+.wk-tip {
+  background: #eaf2e1;
+  padding: 1.1rem 1.25rem;
+  margin-bottom: 0.95rem;
+  border-radius: 18px;
+}
+.wk-tip p {
+  margin: 0.4rem 0;
+}
+.wk-groups p {
+  font-size: 0.94rem;
+  margin: 0.8rem 0;
+}
+.wk-eve {
+  border-top: 1px solid var(--border);
+  padding-top: 0.68rem;
+}
+.wk-eve small,
+.wk-eve b {
+  display: block;
+}
+.wk-eve b {
+  font-size: 0.95rem;
+}
+
+.wk-modal {
+  font-size: 0.95rem;
+  margin-top: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.wk-modal h4 {
+  font-size: 1rem;
+  margin: 0.65rem 0;
+}
+.wk-modal input,
+.wk-modal select {
+  min-height: 42px;
+  font-size: 1rem;
+  padding: 0.56rem 0.68rem;
+}
+.wk-modal .wk-help {
+  font-size: 0.86rem;
+}
+.wk-pick-head {
+  margin: 0.62rem 0;
+}
+.wk-pick-head select {
+  width: 8rem;
+  flex: none;
+  font-size: 0.91rem;
+}
+.wk-choice {
+  margin-top: 0.55rem;
+}
+.wk-choice button {
+  padding: 0.4rem 0.63rem;
+}
+.wk-results {
+  overflow: auto;
+  overscroll-behavior: contain;
+  max-height: 36vh;
+  max-height: 36vh;
+  max-height: 36dvh;
+  padding: 0 0.16rem 0 0;
+}
+.wk-results .prep-option {
+  border: 1px solid var(--border);
+  padding: 0.35rem 0.58rem 0.35rem 0.35rem;
+  border-radius: 14px;
+}
+.wk-results .prep-option + .prep-option {
+  margin-top: 0.38rem;
+}
+.wk-results .prep-option[aria-pressed='true'] {
+  background: #f0f7ed;
+  border-color: #95bb99;
+}
+.wk-results .small-plate,
+.wk-boxitem .small-plate {
+  width: 50px;
+  height: 50px;
+  border-radius: 12px;
+}
+.wk-results .prep-option b {
+  font-size: 0.94rem;
+}
+.wk-results .prep-option small {
+  font-size: 0.8rem;
+}
+.wk-results .prep-option .ico {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.wk-actions {
+  position: sticky;
+  bottom: -1px;
+  background: white;
+  box-shadow: 0 1.2rem white;
+  padding: 0.8rem 0 0.18rem;
+  z-index: 3;
+  justify-content: flex-end;
+  border-top: 1px solid var(--border);
+  margin-top: 0.8rem;
+}
+.wk-actions button {
+  flex: 1;
+  min-height: 44px;
+}
+.wk-actions button.dark {
+  flex: 1.8;
+}
+.wk-selected > div {
+  align-items: baseline;
+  margin: 0.26rem 0;
+}
+.wk-selected > div > div {
+  flex-wrap: wrap;
+  gap: 0.29rem;
+}
+.wk-selected b {
+  font-size: 0.86rem;
+  flex: none;
+}
+.wk-selected button {
+  min-height: 34px;
+  font-weight: 550;
+  font-size: 0.85rem;
+  background: var(--leaf);
+  color: var(--green);
+  padding: 0.22rem 0.53rem;
+  gap: 0.28rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.wk-selected .ico {
+  width: 0.95rem;
+  height: 0.95rem;
+  flex: none;
+}
+.wk-preview {
+  border-top: 1px solid var(--border);
+  padding: 0.63rem 0;
+  gap: 1rem;
+}
+.wk-preview > b {
+  flex: none;
+}
+.wk-preview small,
+.wk-loads small {
+  display: block;
+}
+.wk-boxitem > button:first-child {
+  gap: 0.64rem;
+  padding: 0.5rem 0.74rem 0.5rem 0.48rem;
+  border: 1px solid var(--border);
+  margin: 0.28rem 0;
+  flex: 1;
+}
+.wk-boxitem > button small {
+  margin-left: auto;
+  flex: none;
+  color: var(--green);
+}
+.wk-boxitem .icon-btn {
+  flex: none;
+  background: #f2f5f0;
+}
+.wk-shortcuts {
+  margin: 0.75rem 0;
+  font-size: 0.84rem;
+  color: var(--gray);
+  justify-content: flex-start;
+}
+.wk-shortcuts button {
+  background: #fff5d9;
+  min-height: 38px;
+  color: #75521a;
+  padding: 0.36rem 0.7rem;
+  font-size: 0.86rem;
+}
+.wk-loads {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5rem 5rem;
+  gap: 0.65rem;
+  align-items: center;
+  margin: 0.95rem 0;
+}
+.wk-loads b {
+  font-size: 0.84rem;
+}
+.wk-loads > div {
+  line-height: 1.47;
+}
+.wk-loads input {
+  padding: 0.5rem;
+}
+@media (max-width: 790px) {
+  .wk-compact .wk-banner {
+    padding: 0.68rem 0.95rem;
+  }
+  .wk-compact .wk-banner h2 {
+    font-size: 1.2rem;
+    margin: 0.5rem 0 0;
+  }
+  .wk-compact .wk-banner .wk-badge,
+  .wk-compact .wk-banner .wk-meta {
+    display: none;
+  }
+  .wk-compact .wk-banner .wk-row {
+    justify-content: center;
+  }
+  .wk-compact .wk-banner h2 {
+    text-align: center;
+  }
+  .wk-modal .wk-results {
+    max-height: 32vh;
+    max-height: 32vh;
+    max-height: 32dvh;
+  }
+  .wk-grid,
+  .wk-night-cards {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+  .wk-switch {
+    width: 100%;
+    margin-bottom: 0.85rem;
+  }
+  .wk-switch button {
+    padding: 0.38rem 0.62rem;
+    min-height: 39px;
+  }
+  .wk-banner {
+    border-radius: 20px;
+    padding: 0.95rem 1rem 1.02rem;
+  }
+  .wk-banner:before {
+    right: -9.5rem;
+  }
+  .wk-banner:after {
+    right: -3.5rem;
+  }
+  .wk-banner h2 {
+    font-size: 1.72rem;
+    margin: 0.5rem 0 0.18rem;
+  }
+  .wk-meta {
+    font-size: 0.89rem;
+  }
+  .wk-badge {
+    display: block;
+    position: static;
+    font-size: 0.74rem;
+    margin-top: 0.25rem;
+  }
+  .wk-banner .wk-use {
+    font-size: 0.8rem;
+  }
+  .wk-cook .prep-modes {
+    margin: 0.58rem 0;
+  }
+  .wk-cook .wk-duration {
+    font-size: 1.03rem;
+    margin: 0.35rem 0;
+  }
+  .wk-cook .prep-power,
+  .wk-cook .wk-help,
+  .wk-cook .wk-note {
+    margin: 0.24rem 0;
+  }
+  .wk-cook .wk-list:first-child {
+    padding: 0.78rem 1rem;
+  }
+  .wk-dates {
+    font-size: 0.87rem;
+    gap: 0.4rem;
+  }
+  .wk-dates .icon-btn {
+    height: 34px;
+    width: 34px;
+    min-height: 34px;
+  }
+  .wk-btn {
+    font-size: 0.87rem;
+    min-height: 38px;
+    padding: 0.41rem 0.79rem;
+  }
+  .wk-tabs {
+    width: 100%;
+    margin: 0.75rem 0 0.66rem;
+  }
+  .wk-tabs button {
+    font-size: 0.89rem;
+    padding: 0.4rem 0.48rem;
+    min-height: 39px;
+  }
+  .wk-day {
+    padding: 0.63rem 0.85rem 0.7rem;
+  }
+  .wk-days {
+    gap: 0.58rem;
+  }
+  .wk-day-name b {
+    font-size: 1rem;
+  }
+  .wk-edit {
+    font-size: 0.98rem;
+  }
+  .wk-meal-line {
+    gap: 0.59rem;
+  }
+  .wk-edit-link,
+  .wk-sub {
+    font-size: 0.81rem;
+  }
+  .wk-edit-link .ico {
+    width: 0.92rem;
+  }
+  .wk-edit-link {
+    gap: 0;
+  }
+  .wk-pics {
+    min-width: 52px;
+  }
+  .wk-pics .small-plate,
+  .wk-pics .small-plate:hover {
+    width: 51px;
+    height: 51px;
+  }
+  .wk-pics .small-plate + .small-plate {
+    width: 36px;
+    height: 36px;
+    margin-left: -1.13rem;
+  }
+  .wk-list,
+  .wk-share,
+  .wk-tip {
+    padding: 0.96rem 1rem;
+  }
+  .wk-help,
+  .wk-tip p,
+  .wk-note {
+    font-size: 0.84rem;
+  }
+  .wk-modal .wk-help {
+    margin: 0.38rem 0;
+  }
+  .wk-choice button {
+    padding: 0.34rem 0.4rem;
+    font-size: 0.88rem;
+  }
+  .wk-pick-head select {
+    width: 7.55rem;
+  }
+  .wk-job-content .small-plate {
+    width: 60px;
+    height: 60px;
+  }
+  .wk-loads {
+    grid-template-columns: minmax(0, 1fr) 4.25rem 4.25rem;
+    gap: 0.5rem;
+  }
+}
+@media (max-width: 380px) {
+  .wk-modal .wk-pick-head input::placeholder {
+    font-size: 0.86rem;
+  }
+  .wk-dates {
+    font-size: 0.8rem;
+    gap: 0.24rem;
+  }
+  .wk-choose .ico,
+  .wk-edit-link .ico {
+    display: none;
+  }
+  .wk-banner {
+    padding: 0.8rem;
+  }
+  .wk-btn {
+    padding: 0.37rem 0.62rem;
+  }
+  .wk-choice button,
+  .wk-tabs button {
+    font-size: 0.82rem;
+    padding: 0.3rem 0.25rem;
+  }
+  .wk-shortcuts button {
+    padding: 0.33rem 0.49rem;
+  }
+  .wk-day {
+    padding: 0.56rem 0.69rem;
+  }
+  .wk-pics .small-plate + .small-plate {
+    display: none;
+  }
+  .wk-edit-link {
+    font-size: 0.77rem;
+  }
+}

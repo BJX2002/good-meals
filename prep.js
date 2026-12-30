@@ -332,6 +332,7 @@ function prepMenuFilter() {
     </select>`;
 }
 function prepInfo(d) {
+  if (page === 6) return lunchDishInfo(d);
   const how = prepMethod(d);
   if (!how) return '';
   const plan = prepState();
@@ -468,7 +469,7 @@ function renderPrep() {
   const timing = plan.dinner
     ? `${prepClock(plan.dinner, total)} 开工 · ${plan.dinner} 开饭`
     : '备好食材后约 ' + total + ' 分钟';
-  $('content').innerHTML = `<div class="prep-page">
+  $('content').innerHTML = `${lunchSwitcher(5)}<div class="prep-page">
     <div class="row prep-title">
       <h2>今天的备餐</h2>
       <button type="button" class="shuffle" onclick="nextPrepSet()">${icon('die')}换一餐</button>

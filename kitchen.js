@@ -4,7 +4,7 @@ const all = () => db.user.concat(base);
 const get = (id) => all().find((x) => x.id === id);
 const val = (id) => $(id).value.trim();
 const icon = (id) => `<svg class="ico" aria-hidden="true"><use href="#${id}"/></svg>`;
-const pageKeys = ['menu', 'favorites', 'order', 'diary', 'foods', 'prep'];
+const pageKeys = ['menu', 'favorites', 'order', 'diary', 'foods', 'prep', 'week'];
 const meals = ['早餐', '午餐', '晚餐', '加餐'];
 const mealDefault = () => {
   const h = new Date().getHours();
@@ -84,6 +84,7 @@ function closePop() {
 }
 function go(p, updateURL = true) {
   if (p === 4 && page !== 4) resetShelf();
+  if (p === 6 && page !== 6) lunchPanel = 'boxes';
   stationFilter = '';
   page = p;
   q = '';
@@ -137,18 +138,19 @@ function render() {
   $('nav').innerHTML = [
     [0, '菜单', 'food'],
     [1, '收藏', 'heart'],
-    [5, '备餐', 'pot'],
+    [6, '备餐', 'pot'],
     [2, '点菜单', 'basket'],
     [3, '我的日记', 'book'],
   ]
     .map(
       ([i, x, symbol]) =>
-        `<button ${page === i || (page === 4 && i === 3) ? 'class="on" aria-current="page"' : ''} onclick="go(${i})">${icon(symbol)}<span>${x}</span>${i === 2 && count ? '<em>' + count + '</em>' : ''}</button>`,
+        `<button ${page === i || (page === 4 && i === 3) || (page === 5 && i === 6) ? 'class="on" aria-current="page"' : ''} onclick="go(${i})">${icon(symbol)}<span>${x}</span>${i === 2 && count ? '<em>' + count + '</em>' : ''}</button>`,
     )
     .join('');
   $('hero').hidden = page !== 0;
   if (page === 4) return renderShelf();
   if (page === 5) return renderPrep();
+  if (page === 6) return renderLunch();
   if (page === 0 && $('foodCount')) {
     const total = foodShelf().length;
     $('foodCount').textContent = total ? ' · ' + total + ' 种' : '';
@@ -176,7 +178,7 @@ function setCategory(next) {
   cards();
 }
 function matches() {
-  const search = q.trim().toLowerCase();
+  const search = q.trim().toLowerCase().replace(/打[拋泡]/g, '打抛');
   return all().filter(
     (d) =>
       (!page || db.fav.includes(d.id)) &&
