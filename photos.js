@@ -173,7 +173,7 @@ function endEngine() {
 function makeEngine(mode) {
   // The offline document materializes only the files the chosen tool needs.
   const files = window.OfflineData?.filesFor(mode) || null;
-  const worker = new Worker(files?.['worker.js'] || 'vision/worker.js?v=vision6');
+  const worker = new Worker(files?.['worker.js'] || 'vision/worker.js?v=prep7');
   return { mode, worker, files };
 }
 function analyzePhoto(canvas, mode, progress, focus=false) {
@@ -187,17 +187,32 @@ function analyzePhoto(canvas, mode, progress, focus=false) {
     h = canvas.height;
   const data = canvas.getContext('2d').getImageData(0, 0, w, h).data;
   return new Promise((resolve, reject) => {
+    const active = () => inference === current && current.active && ticket === taskSeq;
     function failed() {
+      if (!active()) return;
       endEngine();
       reject(new Error('无法完成本机识别。可重新尝试，或直接手动填写。'));
     }
+    // A suspended phone or background tab can jump several minutes on resume.
+    // Count only foreground time with no progress, and ignore obsolete workers.
+    let idle = 0, last = 0;
+    const checkIdle = () => {
+      if (!active()) return;
+      const now = Date.now();
+      if (!document.hidden) idle += Math.min(10000, Math.max(0, now-last));
+      last = now;
+      if (idle >= 120000) return failed();
+      engineTimer = setTimeout(checkIdle, 10000);
+    };
     const watchdog = () => {
       clearTimeout(engineTimer);
-      engineTimer = setTimeout(failed, 120000);
+      idle = 0;
+      last = Date.now();
+      engineTimer = setTimeout(checkIdle, 10000);
     };
     watchdog();
     current.worker.onmessage = ({ data }) => {
-      if (data.ticket !== ticket || inference !== current) return;
+      if (data.ticket !== ticket || !active()) return;
       watchdog();
       if (data.failed) return failed();
       if (data.result) {

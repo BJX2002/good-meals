@@ -59,7 +59,9 @@ function dishPicture(d, type = 'tile', eager = false) {
   const picture = tile
     ? `<img class="plate-atlas" alt="" decoding="async" ${eager || big ? '' : 'loading="lazy"'} ${source} ${position}>`
     : `<img class="my-dish" alt="" src="bowl.svg" ${d.cover ? 'data-dish-photo="' + esc(d.cover) + '"' : ''}>`;
-  const art = `<span class="plate-mask">${picture}</span>${type === 'thumb' ? '' : '<span class="photo-label">' + label + '</span>'}`;
+  const art = `<span class="plate-mask">${picture}</span>${type === 'thumb' || type === 'option' ? '' : '<span class="photo-label">' + label + '</span>'}`;
+  if (type === 'option')
+    return `<span class="small-plate" aria-hidden="true" style="--bg:${back}">${art}</span>`;
   return big
     ? `<div class="${cls}" style="--bg:${back}" role="img" aria-label="${esc(d.n)}，${label}">${art}</div>`
     : `<button type="button" class="${cls}" style="--bg:${back}" aria-label="查看${esc(d.n)}" onclick="detail('${d.id}')">${art}</button>`;

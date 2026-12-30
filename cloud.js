@@ -10,7 +10,7 @@ function canUseVision(d = draft) {
 }
 function visionPrivacy() {
   return hasVisionService()
-    ? '默认只在本机识别。只有选择智谱并确认发送，当前照片才会压缩后经 Netlify 发给国内智谱开放平台。停止等待无法撤回已发送的照片。不会发送日记、备注或其他照片。'
+    ? '拍照和选图默认优先用智谱，预览后点「确认发送这张」才会将压缩图经 Netlify 发给国内智谱开放平台。模型繁忙、超时或没读清时自动用同一张图在本机识别，不会自动重发。选「仅用本机」可直接在设备上处理。停止等待无法撤回已发送的照片。不会附上日记、备注或其他照片。'
     : '照片不会上传。';
 }
 function clearVision(d = draft) {
@@ -48,13 +48,41 @@ function visionAlternatives() {
 }
 
 function preferVision(enabled) {
-  draft.visionFirst = enabled;
-  $('localInfo').hidden = enabled;
-  $('visionInfo').hidden = !enabled;
+  if (!hasVisionService() || draft?.stage !== 'input') return;
+  draft.visionFirst = !!enabled;
+  renderScan();
+  $('methodSwitch')?.focus();
 }
 function visionPreference() {
   if (!hasVisionService() || draft.log || draft.fromShelf || draft.shelfOnly) return '';
-  return `<label class="vision-first"><input type="checkbox" ${draft.visionFirst ? 'checked' : ''} onchange="preferVision(this.checked)"><span>这次先用智谱识别<small>跳过本机模型加载，预览确认后才发图。</small></span></label>`;
+  const active = draft.visionFirst;
+  return `<div class="vision-first">${icon(active ? 'scan' : 'lock')}<span><b>${active ? '智谱优先' : '仅用本机'}</b><small>${active ? '繁忙时自动切换到本机识别' : '这次拍照不会上传'}</small></span>
+    <button type="button" id="methodSwitch" onclick="preferVision(${!active})">${active ? '仅用本机' : '智谱优先'}</button></div>`;
+}
+function fallbackMessage() {
+  if (!draft?.fallbackNote || draft.adding) return '';
+  return `<div class="vision-fallback" role="status">${icon('scan')}<span>${esc(draft.fallbackNote)}</span></div>`;
+}
+function visionPreview() {
+  const busy = draft.vision?.phase === 'busy';
+  return `<div class="vision-preview">
+    <button type="button" id="previewFrame" aria-label="放大照片" onclick="viewPhoto(draft.photo.toDataURL('image/jpeg',.94))"><span>${icon('expand')}</span></button>
+    <div class="vision-consent" aria-live="polite">
+      ${
+        busy
+          ? `<strong role="status">智谱正在看图…</strong><progress aria-label="等待智谱识别"></progress><p>智谱忙时会自动切换到本机识别，无需重拍。</p>`
+          : `<strong>用智谱识别这张${draft.mode === 'label' ? '营养表' : '饭菜照片'}？</strong><p>只把这张压缩图经 Netlify 发给国内智谱，不附带日记或备注。请避开人脸和个人信息。</p>`
+      }
+      <div class="vision-confirm">
+        ${busy ? '' : '<button type="button" class="dark" onclick="sendVision()">确认发送这张</button>'}
+        <button type="button" class="on" onclick="useLocalPhoto()">${busy ? '改用本机识别' : '仅用本机识别'}</button>
+      </div>
+      <button type="button" class="link" onclick="backToInput()">${busy ? '停止等待' : '换照片'}</button>
+    </div></div>`;
+}
+function useLocalPhoto(message = '') {
+  if (!canUseVision() || draft.stage !== 'preview' || draft.vision?.source !== draft.photo) return;
+  return beginAnalysis(draft.photo, true, message);
 }
 function localAlternative() {
   if (!canUseVision() || !draft.skippedLocal || ['busy', 'used'].includes(draft.vision?.phase)) return '';
@@ -106,7 +134,7 @@ function askVision() {
   if (draft.stage === 'working') {
     draft.token++;
     if (inference?.active) endEngine();
-    draft.stage = 'review';
+    draft.stage = 'preview';
     if (draft.mode === 'label') draft.items = [Nutrition.readLabel('').item];
     draft.issue = '';
     draft.skippedLocal = true;
@@ -114,7 +142,7 @@ function askVision() {
   clearVision();
   draft.vision = { phase: 'confirm', source: draft.photo, mode: draft.mode };
   renderScan();
-  document.querySelector('.vision-box')?.scrollIntoView({ block: 'nearest' });
+  if (draft.stage === 'review') document.querySelector('.vision-box')?.scrollIntoView({ block: 'nearest' });
 }
 function imageBlob(canvas, quality) {
   return new Promise((resolve, reject) =>
@@ -134,10 +162,12 @@ async function compressedVisionPhoto(source, mode) {
 }
 async function sendVision() {
   const d = draft,
-    v = d?.vision;
+    v = d?.vision,
+    stage = d?.stage,
+    initial = stage === 'preview';
   if (
     !canUseVision(d) ||
-    d.stage !== 'review' ||
+    (!initial && stage !== 'review') ||
     v?.phase !== 'confirm' ||
     v.source !== d.photo ||
     v.mode !== d.mode
@@ -152,9 +182,9 @@ async function sendVision() {
     d.vision === v &&
     d.photo === v.source &&
     d.mode === v.mode &&
-    d.stage === 'review' &&
+    d.stage === stage &&
     canUseVision(d);
-  const timer = setTimeout(() => controller.abort(), 32000);
+  const timer = setTimeout(() => controller.abort(), initial ? 18000 : 32000);
   try {
     const photo = await compressedVisionPhoto(d.photo, d.mode);
     if (!same()) return;
@@ -198,6 +228,11 @@ async function sendVision() {
       v.name = typeof result.name === 'string' ? result.name.slice(0, 36) : '';
     }
     v.phase = 'done';
+    if (initial) {
+      d.stage = 'review';
+      renderScan();
+      document.querySelector('.vision-box')?.scrollIntoView({ block: 'nearest' });
+    }
   } catch (error) {
     if (!same()) return;
     v.phase = 'failed';
@@ -213,6 +248,19 @@ async function sendVision() {
       size: '请框选食物或表格后再试。',
     };
     const reason = controller.signal.aborted ? 'timeout' : error.message;
+    // Only a fresh, blank preview can be replaced. A second opinion must never
+    // discard locally recognised dishes, quantities or a manually edited label.
+    if (initial) {
+      const notice =
+        reason === 'busy'
+          ? '智谱正忙'
+          : reason === 'timeout'
+            ? '智谱响应超时'
+            : ['none', 'label', 'unreadable'].includes(reason)
+              ? '智谱没看清这张图'
+              : '智谱暂时不可用';
+      return useLocalPhoto(notice + '，已自动切换到本机识别。');
+    }
     v.message = Object.prototype.hasOwnProperty.call(failures, reason)
       ? failures[reason]
       : '智谱暂时连不上，可继续使用本机识别。';
@@ -238,6 +286,7 @@ function adoptLabel() {
   const originalName = d.items[0]?.n?.trim();
   handleLabel(v.raw);
   d.items[0].n = originalName || v.name || '';
+  d.fallbackNote = '';
   d.skippedLocal = false;
   v.phase = 'used';
   renderScan();
@@ -263,6 +312,7 @@ function adoptFood(index, append = false) {
   }
   d.issue = '';
   d.maybeLabel = false;
+  d.fallbackNote = '';
   d.search = false;
   d.weak = false;
   v.phase = 'used';

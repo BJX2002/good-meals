@@ -7,14 +7,15 @@
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex, nofollow">
   <meta property="og:title" content="好好吃饭 · B’s Kitchen">
-  <meta property="og:description" content="拍饭菜，扫营养表，记下这一餐。免登录，默认在本机识别。">
+  <meta property="og:description" content="拍饭菜，扫营养表，记下这一餐。免登录，智谱优先，忙时自动切换到本机。">
   <meta name="description" content="好好吃饭 · B’s Kitchen。挑一份喜欢的便当，拍照记录饭菜或营养表。日记留在自己的浏览器里。">
   <title>好好吃饭 · B’s Kitchen</title>
-  <link rel="stylesheet" href="main.css?v=vision6">
-  <link rel="stylesheet" href="scan.css?v=vision6">
-  <link rel="stylesheet" href="foods.css?v=vision6">
-  <link rel="stylesheet" href="gallery.css?v=vision6">
-  <link rel="stylesheet" href="cloud.css?v=vision6">
+  <link rel="stylesheet" href="main.css?v=prep7">
+  <link rel="stylesheet" href="scan.css?v=prep7">
+  <link rel="stylesheet" href="foods.css?v=prep7">
+  <link rel="stylesheet" href="gallery.css?v=prep7">
+  <link rel="stylesheet" href="cloud.css?v=prep7">
+  <link rel="stylesheet" href="prep.css?v=prep7">
   <link rel="icon" href="bowl.svg" type="image/svg+xml">
 </head>
 <body>
@@ -46,6 +47,13 @@
   <div id="toast" role="status" hidden></div>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
     <defs>
+      <symbol id="pot" viewBox="0 0 24 24"><path d="M4 10h16v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4Zm-2 3h2m16 0h2M3 8h18M7 5V4m5 1V2m5 3V4"/></symbol>
+      <symbol id="rice" viewBox="0 0 24 24"><path d="M3 11v6a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3v-6M3 9h18c0-4-4-5-9-5S3 5 3 9Zm6 4.5h6v3H9zM10 4V2h4v2M7 20v1m10-1v1"/></symbol>
+      <symbol id="air" viewBox="0 0 24 24"><rect x="4" y="2.5" width="16" height="19" rx="5"/><path d="M4 10h16m-9 0v6h2v-6m-3-4h.1M14 6h.1"/></symbol>
+      <symbol id="hob" viewBox="0 0 24 24"><rect x="3" y="2.5" width="18" height="19" rx="4"/><circle cx="12" cy="10.5" r="5"/><path d="M10 18h4m-7 0h.1m9.9 0h.1"/></symbol>
+      <symbol id="swap" viewBox="0 0 24 24"><path d="m16 3 5 5-5 5M3 8h18M8 21l-5-5 5-5m13 5H3"/></symbol>
+      <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+      <symbol id="bolt" viewBox="0 0 24 24"><path d="M14 2 5 14h6l-1 8 9-12h-6Z"/></symbol>
       <symbol id="shelf" viewBox="0 0 24 24"><path d="M3 5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v3H3Zm1 3 1 12h14l1-12M9 12h6"/></symbol>
       <symbol id="bookmark" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-4-7 4Z"/></symbol>
       <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
@@ -72,17 +80,18 @@
       <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15m-8 5v6m4-6v6"/></symbol>
     </defs>
   </svg>
-  <script src="menu.js?v=vision6"></script>
-  <script src="picture-map.js?v=vision6"></script>
-  <script src="gallery.js?v=vision6"></script>
-  <script src="library.js?v=vision6"></script>
-  <script src="nutrition.js?v=vision6"></script>
-  <script src="kitchen.js?v=vision6"></script>
-  <script src="manual.js?v=vision6"></script><script src="photos.js?v=vision6"></script>
-  <script src="plate.js?v=vision6"></script>
-  <script src="foods.js?v=vision6"></script>
-  <script src="scan.js?v=vision6"></script>
-  <script src="cloud.js?v=vision6"></script>
+  <script src="menu.js?v=prep7"></script>
+  <script src="picture-map.js?v=prep7"></script>
+  <script src="gallery.js?v=prep7"></script>
+  <script src="library.js?v=prep7"></script>
+  <script src="nutrition.js?v=prep7"></script>
+  <script src="kitchen.js?v=prep7"></script>
+  <script src="manual.js?v=prep7"></script><script src="photos.js?v=prep7"></script>
+  <script src="plate.js?v=prep7"></script>
+  <script src="foods.js?v=prep7"></script>
+  <script src="scan.js?v=prep7"></script>
+  <script src="cloud.js?v=prep7"></script>
+  <script src="prep.js?v=prep7"></script>
   <script>startKitchen()</script>
 </body>
 </html>

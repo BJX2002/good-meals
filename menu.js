@@ -125,7 +125,7 @@ function detail(id) {
     r = db.reviews[id] || {};
   pop(
     d.n,
-    `${dishPicture(d, 'detail')}${photoNote()}<p class="detail-caption">${cats[d.c]} · ${dishCaption(d)}</p><div class="box">预计冷冻表现　<span class="star">${'★'.repeat(d.f) + '☆'.repeat(5 - d.f)}</span><br><small>${d.f <= 2 ? '建议现做，复热容易影响口感。' : d.f === 3 ? '建议先冻一份试试口感。' : '适合尝试分装冷冻。'} 仅供参考</small></div><p style="white-space:pre-wrap">${esc(d.note || '默认不加葱类和香菜。使用现成酱料时请核对配料表。')}</p><div class="row"><button class="on" onclick="closePop();add('${id}')">＋ 点这道</button><button class="on" onclick="record('${id}')">记一餐</button>${id.startsWith('U') ? `<button onclick="edit('${id}')">编辑</button>` : ''}</div>
+    `${dishPicture(d, 'detail')}${photoNote()}<p class="detail-caption">${cats[d.c]}${prepMethod(d) && /^\d+\s*分钟/.test(d.a) ? '' : ' · ' + dishCaption(d)}</p>${prepInfo(d)}<div class="box">预计冷冻表现　<span class="star">${'★'.repeat(d.f) + '☆'.repeat(5 - d.f)}</span><br><small>${d.f <= 2 ? '建议现做，复热容易影响口感。' : d.f === 3 ? '建议先冻一份试试口感。' : '适合尝试分装冷冻。'} 仅供参考</small></div><p style="white-space:pre-wrap">${esc(d.note || '默认不加葱类和香菜。使用现成酱料时请核对配料表。')}</p><div class="row"><button class="on" onclick="closePop();add('${id}')">＋ 点这道</button><button class="on" onclick="record('${id}')">记一餐</button>${id.startsWith('U') ? `<button onclick="edit('${id}')">编辑</button>` : ''}</div>
 <form onsubmit="event.preventDefault();review('${id}')"><label>我的复热评分 · 10 分制</label><select id="score" aria-label="复热评分"><option value="">还没试过</option>${Array.from({ length: 10 }, (_, j) => `<option ${r.score == 10 - j ? 'selected' : ''} value="${10 - j}">${10 - j} 分</option>`).join('')}</select><label>试吃笔记</label><textarea id="taste" placeholder="冻了几天？复热后会出水吗？">${esc(r.note)}</textarea><button class="dark">保存评价</button></form>`,
   );
   loadDishPhotos($('modal'));
@@ -140,7 +140,7 @@ function edit(id) {
   let d = get(id) || {};
   pop(
     id ? '编辑菜品' : '添加新菜',
-    `<form onsubmit="event.preventDefault();storeDish('${id || ''}')"><label>菜名</label><input id="dishName" aria-label="菜名" maxlength="60" required value="${esc(d.n)}">${dishEditorFields(d)}<label>分类</label><select id="category" aria-label="分类">${cats.map((x, i) => `<option value="${i}" ${i === d.c ? 'selected' : ''}>${x}</option>`).join('')}</select><label>建议搭配或用时</label><input id="side" value="${esc(d.a)}" placeholder="例如 杏鲍菇、四季豆"><label>预计冷冻表现</label><select id="freeze" aria-label="预计冷冻表现">${[5, 4, 3, 2, 1].map((i) => `<option value="${i}" ${(d.f || 3) === i ? 'selected' : ''}>${'★'.repeat(i)}</option>`).join('')}</select><label>食材与做法</label><textarea id="recipe" placeholder="写下你的独家配方…">${esc(d.note)}</textarea><div class="row"><button id="dishSave" class="dark">保存菜品</button>${id ? `<button class="warn" type="button" onclick="removeDish('${id}')">删除此菜</button>` : ''}</div></form>`,
+    `<form onsubmit="event.preventDefault();storeDish('${id || ''}')"><label>菜名</label><input id="dishName" aria-label="菜名" maxlength="60" required value="${esc(d.n)}">${dishEditorFields(d)}<label>分类</label><select id="category" aria-label="分类">${cats.map((x, i) => `<option value="${i}" ${i === d.c ? 'selected' : ''}>${x}</option>`).join('')}</select><label>建议搭配或用时</label><input id="side" value="${esc(d.a)}" placeholder="例如 杏鲍菇、四季豆">${prepEdit(d)}<label>预计冷冻表现</label><select id="freeze" aria-label="预计冷冻表现">${[5, 4, 3, 2, 1].map((i) => `<option value="${i}" ${(d.f || 3) === i ? 'selected' : ''}>${'★'.repeat(i)}</option>`).join('')}</select><label>食材与做法</label><textarea id="recipe" placeholder="写下你的独家配方…">${esc(d.note)}</textarea><div class="row"><button id="dishSave" class="dark">保存菜品</button>${id ? `<button class="warn" type="button" onclick="removeDish('${id}')">删除此菜</button>` : ''}</div></form>`,
   );
   loadDishPhotos($('modal'));
 }
@@ -154,6 +154,7 @@ async function storeDish(id) {
     a: val('side'),
     note: val('recipe'),
     f: +val('freeze'),
+    ...prepEditValue(),
   };
   if (!(await saveDishWithPhoto(d, dishEditor))) return;
   closePop();

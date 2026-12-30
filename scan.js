@@ -41,6 +41,8 @@ const freeItem = (n = '') => ({
 function defaultDraft(mode, log) {
   return {
     mode,
+    visionFirst: !log && hasVisionService(),
+    fallbackNote: '',
     stage: log ? 'review' : 'input',
     day: log?.day || (page === 3 ? day : today()),
     meal: log?.meal || mealDefault(),
@@ -148,7 +150,8 @@ function backToInput() {
   if (inference?.active) endEngine();
   draft.token++;
   draft.stage = 'input';
-  draft.visionFirst = draft.skippedLocal = false;
+  draft.skippedLocal = false;
+  draft.fallbackNote = '';
   draft.issue = '';
   draft.photo = null;
   draft.original = null;
@@ -172,8 +175,8 @@ function backToInput() {
 function switchMode(mode) {
   if (mode === draft.mode) return;
   clearVision();
-  const { day, meal, note } = draft;
-  draft = { ...defaultDraft(mode), day, meal, note };
+  const { day, meal, note, visionFirst } = draft;
+  draft = { ...defaultDraft(mode), day, meal, note, visionFirst };
   renderScan();
 }
 function numberField(name, value, onInput, extra = '') {
@@ -189,36 +192,42 @@ function renderScan() {
   const dialog = $('scanDialog'),
     plate = mode === 'plate',
     review = stage === 'review';
-  const title = draft.shelfOnly
-    ? draft.sourceFood?.savedId
-      ? '编辑常吃食物'
-      : '存为常吃'
-    : log
-      ? '编辑这一餐'
-      : review
-        ? plate
-          ? '核对这一餐'
-          : '核对营养表'
-        : stage === 'camera'
-          ? '拍照'
-          : stage === 'crop'
-            ? draft.adding
-              ? '再框一道菜'
-              : '框选识别区域'
-            : plate
-              ? '拍照记一餐'
-              : '扫营养表';
+  const title =
+    stage === 'preview'
+      ? draft.vision?.phase === 'busy'
+        ? '正在识别'
+        : '确认照片'
+      : draft.shelfOnly
+        ? draft.sourceFood?.savedId
+          ? '编辑常吃食物'
+          : '存为常吃'
+        : log
+          ? '编辑这一餐'
+          : review
+            ? plate
+              ? '核对这一餐'
+              : '核对营养表'
+            : stage === 'camera'
+              ? '拍照'
+              : stage === 'crop'
+                ? draft.adding
+                  ? '再框一道菜'
+                  : '框选识别区域'
+                : plate
+                  ? '拍照记一餐'
+                  : '扫营养表';
   const previous = dialog.querySelector('.scan-scroll')?.scrollTop || 0;
   const switched = dialog.dataset.stage !== stage;
   dialog.className = 'scanner ' + (review && draft.photo ? 'wide ' : '') + stage;
   dialog.dataset.stage = stage;
   let body = '';
   if (stage === 'input') body = inputPanel();
+  if (stage === 'preview') body = visionPreview();
   if (stage === 'camera')
     body = `<div class="shoot"><video autoplay playsinline muted id="feed"></video><p>${plate ? '将食物放在画面中央。' : '靠近标签，让表头、单位和能量行都清晰可见。'}</p><div class="row"><button class="on" onclick="backToInput()">取消</button><button class="dark" onclick="shutter()">${icon('camera')}拍下照片</button></div></div>`;
   if (stage === 'working')
-    body = `<div class="progress-photo" id="previewFrame"></div><div class="progress-area"><strong id="scanStatus" role="status">正在处理图片…</strong><progress id="loading" max="100"></progress><span class="muted" id="loadNote">照片只在本机处理</span>
-    <div class="actions"><button class="on" onclick="backToInput()">取消识别</button>${draft.adding ? '' : '<button class="link" onclick="manualScan()">直接填写</button>'}</div>${canUseVision() ? '<button class="link vision-shortcut" type="button" onclick="askVision()">改用智谱识别</button>' : ''}</div>`;
+    body = `<div class="progress-photo" id="previewFrame"></div><div class="progress-area">${fallbackMessage()}<strong id="scanStatus" role="status">正在处理图片…</strong><progress id="loading" max="100"></progress><span class="muted" id="loadNote">这一步只在本机处理</span>
+    <div class="actions"><button class="on" onclick="backToInput()">取消识别</button>${draft.adding ? '' : '<button class="link" onclick="manualScan()">直接填写</button>'}</div>${canUseVision() && !draft.fallbackNote ? '<button class="link vision-shortcut" type="button" onclick="askVision()">改用智谱识别</button>' : ''}</div>`;
   if (stage === 'review') body = reviewPanel();
   if (stage === 'crop') body = cropPanel();
   dialog.innerHTML = `<div class="row scan-head"><h2 id="scanTitle">${title}</h2><div class="sub">${review ? eyeButton('scanEnergy()') : ''}<button type="button" class="icon-btn" aria-label="${draft.adding ? '返回这一餐' : '关闭拍照记录'}" onclick="${draft.adding ? 'stopExtra()' : 'closeScan()'}">${icon('close')}</button></div></div>
@@ -265,7 +274,7 @@ function inputPanel() {
     ${!plate ? `<details><summary>粘贴营养表文字</summary><textarea aria-label="营养表文字" id="pasteNutrition" maxlength="5000" placeholder="每 100 克&#10;能量 2150 千焦"></textarea><button class="on" onclick="readTextLabel()">读取文字</button></details>` : ''}
     ${shelfLink(draft.mode)}
     ${/MicroMessenger|QQ\//i.test(navigator.userAgent)?'<p class="muted">若无法拍照，可从相册选择，或用右上角菜单在系统浏览器打开。</p>':''}
-    <div class="hint">${icon('lock')}<span id="localInfo" ${draft.visionFirst ? 'hidden' : ''}>${hasVisionService() ? '默认只在本机识别，不上传照片。' : '照片不上传。'}${window.OfflineData ? '离线识别，无需联网。' : '首次识别会自动加载约 ' + (plate ? '36' : '18') + ' MB，建议使用 Wi-Fi。'}</span>${hasVisionService() ? `<span id="visionInfo" ${draft.visionFirst ? '' : 'hidden'}>这次可以不加载本机模型。确认后会把当前照片的压缩图经 Netlify 发给国内智谱。</span>` : ''}</div>
+    <div class="hint">${icon('lock')}<span>${draft.visionFirst ? '预览并确认后，才会把这一张压缩图发给智谱。' : '本机识别不上传照片。'}${window.OfflineData ? '离线识别，无需联网。' : '本机模型首次使用需加载约 ' + (plate ? '36' : '18') + ' MB，建议使用 Wi-Fi。'}</span></div>
   </div>`;
 }
 async function launchCamera() {
@@ -375,10 +384,10 @@ function updateProgress(stage, done, total) {
   else p.value = pct;
   $('loadNote').textContent =
     stage === 'preparing' && !window.OfflineData
-      ? '首次加载可能需要一点时间，照片不会上传。'
-      : '照片只在本机处理';
+      ? '首次加载可能需要一会儿，不会再发送照片。'
+      : '这一步只在本机处理';
 }
-async function beginAnalysis(canvas, keepOriginal = false) {
+async function beginAnalysis(canvas, keepOriginal = false, fallbackNote = '') {
   stopLearning(draft);
   clearVision();
   const current = draft;
@@ -413,10 +422,11 @@ async function beginAnalysis(canvas, keepOriginal = false) {
     search: false,
     openIndex: -1,
     skippedLocal: false,
+    fallbackNote,
   });
   if (current.visionFirst && !keepOriginal && canUseVision(current)) {
-    current.visionFirst = false;
-    return askVision();
+    if (navigator.onLine !== false) return askVision();
+    current.fallbackNote = '当前离线，已切换到本机识别。';
   }
   renderScan();
   try {
@@ -607,6 +617,7 @@ function reviewPanel() {
   return `<div class="review-layout">
     ${picture}
     <div class="review-details">
+      ${fallbackMessage()}
       ${visionPanel()}
       ${localAlternative()}
       ${!locked && !photo && !draft.fromShelf ? `<button class="link retake" onclick="backToInput()">${icon('camera')}改用照片</button>` : ''}

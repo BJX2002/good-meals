@@ -4,7 +4,7 @@ const all = () => db.user.concat(base);
 const get = (id) => all().find((x) => x.id === id);
 const val = (id) => $(id).value.trim();
 const icon = (id) => `<svg class="ico" aria-hidden="true"><use href="#${id}"/></svg>`;
-const pageKeys = ['menu', 'favorites', 'order', 'diary', 'foods'];
+const pageKeys = ['menu', 'favorites', 'order', 'diary', 'foods', 'prep'];
 const meals = ['早餐', '午餐', '晚餐', '加餐'];
 const mealDefault = () => {
   const h = new Date().getHours();
@@ -84,6 +84,7 @@ function closePop() {
 }
 function go(p, updateURL = true) {
   if (p === 4 && page !== 4) resetShelf();
+  stationFilter = '';
   page = p;
   q = '';
   cat = -1;
@@ -133,14 +134,21 @@ function startKitchen() {
 }
 function render() {
   const count = Object.values(db.basket).reduce((a, b) => a + b, 0);
-  $('nav').innerHTML = ['菜单', '收藏', '点菜单', '我的日记']
+  $('nav').innerHTML = [
+    [0, '菜单', 'food'],
+    [1, '收藏', 'heart'],
+    [5, '备餐', 'pot'],
+    [2, '点菜单', 'basket'],
+    [3, '我的日记', 'book'],
+  ]
     .map(
-      (x, i) =>
-        `<button ${page === i || (page === 4 && i === 3) ? 'class="on" aria-current="page"' : ''} onclick="go(${i})">${icon(['food', 'heart', 'basket', 'book'][i])}<span>${x}</span>${i === 2 && count ? '<em>' + count + '</em>' : ''}</button>`,
+      ([i, x, symbol]) =>
+        `<button ${page === i || (page === 4 && i === 3) ? 'class="on" aria-current="page"' : ''} onclick="go(${i})">${icon(symbol)}<span>${x}</span>${i === 2 && count ? '<em>' + count + '</em>' : ''}</button>`,
     )
     .join('');
   $('hero').hidden = page !== 0;
   if (page === 4) return renderShelf();
+  if (page === 5) return renderPrep();
   if (page === 0 && $('foodCount')) {
     const total = foodShelf().length;
     $('foodCount').textContent = total ? ' · ' + total + ' 种' : '';
@@ -149,7 +157,8 @@ function render() {
   if (page === 3) return diary();
   $('content').innerHTML =
     `<div class="bar menu-bar"><h2>${page ? '我的收藏' : '厨房菜单'}<small id="total"></small></h2>
-    <div class="searchbox">${icon('search')}<input type="search" aria-label="搜索菜名或配菜" placeholder="搜索菜名或配菜" value="${esc(q)}" oninput="q=this.value;cards()"></div>
+    <div class="searchbox">${icon('search')}<input type="search" aria-label="搜索菜名或配菜" placeholder="搜菜名或配菜" value="${esc(q)}" oninput="q=this.value;cards()"></div>
+    ${prepMenuFilter()}
     <button class="shuffle" onclick="randomDish()">${icon('die')}帮我选一道</button>
     </div>
     <div class="tools" aria-label="菜品筛选">${['全部', ...cats, '自创菜', '已评分'].map((x, i) => `<button aria-pressed="${cat === i - 1}" class="${cat === i - 1 ? 'on' : ''}" onclick="setCategory(${i - 1})">${x}</button>`).join('')}</div>
@@ -171,12 +180,13 @@ function matches() {
   return all().filter(
     (d) =>
       (!page || db.fav.includes(d.id)) &&
+      (!stationFilter || prepMethod(d)?.station === stationFilter) &&
       (cat === -1 ||
         cat === d.c ||
         (cat === 4 && d.id === 'F01') ||
         (cat === 6 && d.id.startsWith('U')) ||
         (cat === 7 && db.reviews[d.id]?.score)) &&
-      [d.n, d.a, d.id, d.note || '', MealLibrary[d.id]?.a || '']
+      [d.n, d.a, d.id, d.note || '', MealLibrary[d.id]?.a || '', stations[prepMethod(d)?.station] || '']
         .join(' ')
         .toLowerCase()
         .replaceAll('西兰', '西蓝')
@@ -216,7 +226,8 @@ function card(d, pic, eager = false) {
     b = db.basket[id];
   const heart = `<button class="fav icon-btn ${l ? 'love' : ''}" aria-pressed="${l}" aria-label="收藏${esc(d.n)}" onclick="favorite('${id}')">${icon('heart')}</button>`;
   const addBtn = `<button class="plus icon-btn ${b ? 'pick' : ''}" aria-label="点一份${esc(d.n)}" onclick="add('${id}')">${b || icon('plus')}</button>`;
-  const title = `<div class="dish-copy"><button class="name" onclick="detail('${id}')">${esc(d.n)}</button><small>${dishCaption(d)}${r ? ' · ★ ' + r + '/10' : ''}</small></div>`;
+  const how = stationFilter && prepMethod(d);
+  const title = `<div class="dish-copy"><button class="name" onclick="detail('${id}')">${esc(d.n)}</button><small>${how ? how.method + ' · 约 ' + (validPrepMinutes(db.prep?.minutes?.[id]) ? db.prep.minutes[id] : how.minutes) + ' 分钟' : dishCaption(d)}${r ? ' · ★ ' + r + '/10' : ''}</small></div>`;
   return pic
     ? `<article class="card">${heart}${dishPicture(d, 'tile', eager)}<div class="body row">${title}${addBtn}</div></article>`
     : `<article class="line">${dishPicture(d, 'thumb', eager)}${title}<span class="tag">${cats[d.c]}</span>${heart}${addBtn}</article>`;
@@ -318,7 +329,7 @@ function about() {
   pop(
     '估算与隐私说明',
     `<div class="about">
-    <h3>照片留在哪里？</h3><p>本机识别在设备上运行。${window.OfflineData ? '模型已内置，无需联网。' : '首次识别时浏览器会自动加载并缓存模型，无需安装应用。'}${visionPrivacy()}保存日记或常吃食物时可以选择保留一张小图，原图不会保存。</p>
+    <h3>照片留在哪里？</h3><p>本机识别在设备上运行。${window.OfflineData ? '模型已内置，无需联网。' : '首次在本机识别时浏览器会自动加载并缓存模型，无需安装应用。'}${visionPrivacy()}保存日记或常吃食物时可以选择保留一张小图，原图不会保存。</p>
     <p>「我的食物」自动整理吃过的饭菜和零食。单独存为常吃的食物会保留名称、份量、营养数据和你选中的缩略图。删除日记不会删除常吃，移除常吃也不影响已有日记。</p>
     <p>日记、收藏、评价和热量偏好只在当前浏览器中。共用浏览器的人也能看到。清除网站数据、使用无痕窗口、换设备或移动离线文件可能导致记录丢失。</p>
     <p>勾选拍照提醒后，会随本次保存的日记或常吃食物在本机保留用于比对的照片特征。相似照片只会提示，由你决定是否采用。编辑时取消勾选并保存，或删除对应记录，就会移除这组特征。</p>
