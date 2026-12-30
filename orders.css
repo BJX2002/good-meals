@@ -1,0 +1,487 @@
+/* Orders inherit the kitchen cards and banner. Keep layout overrides local. */
+.ord-page .wk-dates {
+  white-space: nowrap;
+}
+.ord-date-short {
+  display: none;
+}
+@media (max-width: 455px) {
+  .ord-date-short {
+    display: inline;
+  }
+  .ord-date-full {
+    display: none;
+  }
+  .ord-page .wk-dates {
+    gap: 0.32rem;
+    font-size: 0.86rem;
+  }
+  .ord-page .wk-choose {
+    padding: 0.35rem 0.64rem;
+  }
+}
+@media (max-width: 380px) {
+  .ord-page .wk-dates {
+    gap: 0.24rem;
+    font-size: 0.8rem;
+  }
+  .ord-page .wk-dates .icon-btn {
+    width: 30px;
+    min-height: 32px;
+    height: 32px;
+  }
+  .ord-page .wk-banner .wk-row {
+    gap: 0.28rem;
+  }
+  .ord-day .wk-pics .small-plate:first-child {
+    width: 43px;
+    height: 43px;
+  }
+  .ord-day .wk-pics .small-plate + .small-plate {
+    display: grid;
+    width: 28px;
+    height: 28px;
+    margin-left: -0.96rem;
+  }
+}
+.ord-filter,
+.ord-kinds,
+.ord-all,
+.ord-select,
+.ord-tally-info,
+.ord-private,
+.ord-search,
+.ord-qty,
+.ord-quick {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.ord-filter {
+  margin: 1.08rem 0 0.95rem;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+}
+.ord-filter small {
+  color: var(--gray);
+  font-size: 0.87rem;
+  line-height: 1.5;
+}
+.ord-kinds {
+  background: #edf0e9;
+  padding: 4px;
+  border-radius: 99px;
+  gap: 2px;
+  max-width: 100%;
+}
+.ord-filter .ord-kinds {
+  width: min(510px, 100%);
+}
+.ord-kinds button {
+  flex: 1;
+  color: #4d6858;
+  padding: 0.5rem 0.65rem;
+  font-size: 0.97rem;
+  min-height: 41px;
+}
+.ord-kinds button[aria-pressed='true'] {
+  background: #fff;
+  color: var(--green);
+  box-shadow: 0 2px 6px #193e2912;
+}
+.ord-all,
+.ord-select {
+  color: var(--green);
+  gap: 0.24rem;
+  border-radius: 99px;
+  font-size: 0.91rem;
+  background: var(--leaf);
+  min-height: 39px;
+  padding: 0.47rem 0.9rem;
+}
+.ord-select[aria-pressed='true'] {
+  background: var(--green);
+  color: white;
+}
+.ord-checked {
+  background: #fcfff9;
+  border-color: #96bb9a;
+  box-shadow: 0 2px 6px #345e2c0d;
+}
+.ord-page .wk-size {
+  color: var(--ink);
+  font-size: 1rem;
+}
+.ord-day .wk-edit {
+  padding: 0.38rem 0 0.18rem;
+}
+.ord-day .wk-edit:focus-visible {
+  outline-offset: 2px;
+}
+.ord-day .wk-edit:hover {
+  background: #f5f8f2;
+}
+.ord-day .wk-edit-link {
+  font-weight: 620;
+}
+.ord-day .wk-edit > span:first-child {
+  max-width: 100%;
+  flex: 1;
+}
+.ord-day .wk-pics {
+  min-width: 78px;
+}
+.ord-submit {
+  min-height: 46px;
+}
+.ord-submit .ico {
+  width: 1.08em;
+  height: 1.08em;
+}
+.ord-error {
+  color: #91472a;
+}
+.ord-total {
+  background: #fff3d2;
+  color: #795615;
+  padding: 0.24rem 0.64rem;
+  font-size: 0.86rem;
+  font-weight: 630;
+  border-radius: 99px;
+}
+.ord-side {
+  position: sticky;
+  top: 1rem;
+}
+.ord-side .wk-list {
+  padding: 1.22rem 1.35rem;
+}
+.ord-tally {
+  gap: 0.75rem;
+  padding: 0.48rem 0;
+}
+.ord-tally-info {
+  padding: 0;
+  text-align: left;
+  min-width: 0;
+  justify-content: flex-start;
+  flex: 1;
+  white-space: normal;
+  gap: 0.74rem;
+  border-radius: 12px;
+}
+.ord-tally-info span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ord-tally-info small,
+.ord-tally-info b {
+  display: block;
+}
+.ord-tally-info b {
+  font-size: 0.97rem;
+}
+.ord-tally button.icon-btn {
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  flex: none;
+}
+.ord-tally > div {
+  flex: none;
+}
+.ord-tally > div button {
+  color: var(--gray);
+  background: #f6f7f3;
+}
+.ord-private {
+  justify-content: center;
+  gap: 0.35rem;
+  margin: 0.65rem 0 0;
+  font-size: 0.82rem;
+}
+.ord-private .ico {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+.ord-dock {
+  display: none;
+}
+.ord-modal #ordCombo {
+  padding: 0.56rem 0.8rem;
+  background: #f5f7f0;
+  border-radius: 15px;
+  overflow-wrap: anywhere;
+}
+.ord-modal #ordCombo strong {
+  display: block;
+  line-height: 1.42;
+}
+.ord-modal .wk-pics .small-plate:first-child {
+  width: 54px;
+  height: 54px;
+}
+.ord-modal .wk-pics .small-plate + .small-plate {
+  width: 36px;
+  height: 36px;
+}
+.ord-modal .wk-choice {
+  margin-top: 0.8rem;
+}
+.ord-modal .wk-choice button[aria-pressed='true'] {
+  background: var(--green);
+  color: #fff;
+}
+.ord-modal .ord-kinds {
+  margin-top: 0.5rem;
+  padding: 0;
+  background: transparent;
+  gap: 0.34rem;
+}
+.ord-modal .ord-kinds button {
+  min-height: 37px;
+  background: #f3f5f0;
+  box-shadow: none;
+  font-size: 0.87rem;
+  padding: 0.35rem 0.45rem;
+}
+.ord-modal .ord-kinds button[aria-pressed='true'],
+.ord-modal .ord-search [aria-pressed='true'],
+.ord-quick button[aria-pressed='true'] {
+  background: var(--leaf);
+  color: var(--green);
+  box-shadow: inset 0 0 0 1px #99c0a1;
+}
+.ord-search {
+  margin: 0.64rem 0;
+  gap: 0.48rem;
+}
+.ord-search label.searchbox {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  width: auto;
+  flex: 1;
+  min-width: 0;
+  padding-left: 0.8rem;
+  border-radius: 13px;
+}
+.ord-search .searchbox input {
+  min-height: 40px;
+  font-size: 1rem;
+}
+.ord-search .wk-btn {
+  background: #f3f5f0;
+  padding: 0.45rem 0.7rem;
+}
+.ord-quick {
+  gap: 0.55rem;
+  margin-bottom: 0.56rem;
+}
+.ord-quick button {
+  background: #f5f7f1;
+  flex: 1;
+  font-size: 0.92rem;
+}
+.ord-modal .wk-results {
+  max-height: 36vh;
+  max-height: 36vh;
+  max-height: 36dvh;
+  min-height: 118px;
+}
+.ord-modal .ord-edit-actions {
+  gap: 0.8rem;
+}
+.ord-qty {
+  justify-content: space-between;
+  gap: 0.14rem;
+  padding: 3px;
+  background: #f0f3ed;
+  border-radius: 99px;
+}
+.ord-qty button {
+  min-width: 38px;
+  min-height: 38px;
+  padding: 0;
+  color: var(--green);
+  font-size: 1.26rem;
+}
+.ord-qty b {
+  font-size: 0.91rem;
+  min-width: 2.7rem;
+  text-align: center;
+}
+.ord-modal .ord-edit-actions .dark {
+  padding: 0.46rem 0.7rem;
+}
+.ord-modal .ord-intro {
+  margin-bottom: 0.5rem;
+}
+.ord-modal #ordNote {
+  min-height: 3.85rem;
+}
+.ord-preview-title {
+  margin: 0.5rem 0 0.24rem;
+}
+.ord-modal #ordText {
+  border: 1px solid #d8e5d5;
+  border-radius: 14px;
+  background: #f4f8ef;
+  color: var(--ink);
+  padding: 0.85rem;
+  line-height: 1.72;
+  font-size: 0.93rem;
+  max-height: 35vh;
+  max-height: 35vh;
+  max-height: 35dvh;
+  -webkit-user-select: text;
+  user-select: text;
+  display: block;
+}
+.ord-modal #orderStatus:not(:empty) {
+  margin: 0.62rem 0 0;
+  color: var(--green);
+  font-size: 0.88rem;
+}
+.ord-modal .ord-send {
+  margin-top: 0.6rem;
+}
+@media (max-width: 790px) {
+  .ord-filter {
+    margin: 0.73rem 0 0.52rem;
+    gap: 0.4rem;
+  }
+  .ord-filter .ord-kinds {
+    width: 100%;
+  }
+  .ord-kinds button {
+    font-size: 0.91rem;
+    padding: 0.42rem 0.28rem;
+    min-height: 39px;
+  }
+  .ord-filter small {
+    font-size: 0.8rem;
+    margin: 0 0.22rem;
+  }
+  .ord-page .wk-size {
+    font-size: 0.91rem;
+  }
+  .ord-day .wk-pics {
+    min-width: 68px;
+  }
+  .ord-all,
+  .ord-select {
+    min-height: 38px;
+    font-size: 0.87rem;
+    padding: 0.4rem 0.76rem;
+  }
+  .ord-page .wk-banner h2 {
+    font-size: 1.61rem;
+  }
+  .ord-page .wk-badge {
+    display: none;
+  }
+  .ord-page .wk-meta {
+    font-size: 0.86rem;
+  }
+  .ord-side {
+    display: none;
+  }
+  .ord-page {
+    padding-bottom: 4.7rem;
+  }
+  .ord-dock {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.55rem;
+    position: fixed;
+    z-index: 3;
+    bottom: calc(5.1rem + env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(91%, 545px);
+    border: 1px solid #dce6d9;
+    border-radius: 21px;
+    box-shadow: 0 6px 26px #173e3026;
+    padding: 0.65rem 0.74rem 0.65rem 1.06rem;
+    background: #fff;
+  }
+  .ord-dock b,
+  .ord-dock small {
+    display: block;
+  }
+  .ord-dock b {
+    font-size: 0.95rem;
+  }
+  .ord-dock small {
+    color: var(--gray);
+    font-size: 0.77rem;
+  }
+  .ord-submit {
+    min-height: 44px;
+    gap: 0.26rem;
+    font-size: 0.92rem;
+    padding: 0.5rem 0.95rem;
+  }
+  .ord-day {
+    scroll-margin-bottom: 10rem;
+  }
+  .ord-modal .wk-results {
+    max-height: 32vh;
+    max-height: 32vh;
+    max-height: 32dvh;
+  }
+  .ord-modal #ordText {
+    font-size: 1rem;
+  }
+}
+@media (min-width: 721px) and (max-width: 790px) {
+  .ord-dock {
+    bottom: 1.05rem;
+  }
+}
+@media (max-width: 375px) {
+  .ord-page .wk-banner h2 {
+    font-size: 1.4rem;
+  }
+  .ord-day .wk-pics {
+    min-width: 50px;
+  }
+  .ord-day .wk-edit-link,
+  .ord-day .wk-sub {
+    font-size: 0.78rem;
+  }
+  .ord-dock {
+    padding: 0.56rem 0.6rem 0.56rem 0.75rem;
+  }
+  .ord-dock b,
+  .ord-submit {
+    font-size: 0.84rem;
+  }
+  .ord-modal .ord-edit-actions {
+    gap: 0.4rem;
+  }
+  .ord-qty button {
+    min-width: 32px;
+  }
+  .ord-modal .ord-kinds button {
+    padding: 0.38rem 0.22rem;
+    font-size: 0.82rem;
+  }
+  .ord-modal .wk-results {
+    max-height: 26vh;
+    max-height: 26vh;
+    max-height: 26dvh;
+  }
+  .ord-modal #ordCombo {
+    padding: 0.4rem;
+  }
+  .ord-modal .ord-edit-actions .dark {
+    padding: 0.45rem 0.32rem;
+  }
+  .ord-filter .ord-kinds button {
+    padding: 0.42rem 0.18rem;
+    font-size: 0.86rem;
+  }
+}

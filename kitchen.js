@@ -4,7 +4,7 @@ const all = () => db.user.concat(base);
 const get = (id) => all().find((x) => x.id === id);
 const val = (id) => $(id).value.trim();
 const icon = (id) => `<svg class="ico" aria-hidden="true"><use href="#${id}"/></svg>`;
-const pageKeys = ['menu', 'favorites', 'order', 'diary', 'foods', 'prep', 'week'];
+const pageKeys = ['menu', 'favorites', 'order', 'diary', 'foods', 'prep', 'week', 'basket'];
 const meals = ['早餐', '午餐', '晚餐', '加餐'];
 const mealDefault = () => {
   const h = new Date().getHours();
@@ -91,7 +91,7 @@ function go(p, updateURL = true) {
   cat = -1;
   if (updateURL && location.hash !== '#' + pageKeys[p]) {
     try {
-      history.pushState({}, '', '#' + pageKeys[p]);
+      history.pushState(p === 2 && orderMonday ? { orderMonday } : {}, '', '#' + pageKeys[p]);
     } catch {
       location.hash = pageKeys[p];
     }
@@ -118,10 +118,15 @@ function startKitchen() {
   window.addEventListener('hashchange', () => {
     closePop();
     if ($('scanDialog').open) closeScan();
+    if (location.hash === '#order') orderMonday = orderFirstMonday();
     go(Math.max(0, pageKeys.indexOf(location.hash.slice(1))), false);
     openCameraLink();
   });
   window.addEventListener('storage', (e) => {
+    if (e.key?.startsWith(orderKeyPrefix)) {
+      orderStorageChanged(e.key);
+      return;
+    }
     if (e.key !== key && e.key !== null) return;
     if ($('modal').open || $('scanDialog').open) {
       warn('其他页面更新了数据，请先关闭编辑并刷新。');
@@ -135,6 +140,7 @@ function startKitchen() {
 }
 function render() {
   const count = Object.values(db.basket).reduce((a, b) => a + b, 0);
+  const orderTarget = count && (page === 0 || page === 1 || page === 7) ? 7 : 2;
   $('nav').innerHTML = [
     [0, '菜单', 'food'],
     [1, '收藏', 'heart'],
@@ -144,7 +150,7 @@ function render() {
   ]
     .map(
       ([i, x, symbol]) =>
-        `<button ${page === i || (page === 4 && i === 3) || (page === 5 && i === 6) ? 'class="on" aria-current="page"' : ''} onclick="go(${i})">${icon(symbol)}<span>${x}</span>${i === 2 && count ? '<em>' + count + '</em>' : ''}</button>`,
+        `<button ${page === i || (page === 4 && i === 3) || (page === 5 && i === 6) || (page === 7 && i === 2) ? 'class="on" aria-current="page"' : ''} onclick="go(${i === 2 ? orderTarget : i})">${icon(symbol)}<span>${x}</span>${i === 2 && count ? '<em>' + count + '</em>' : ''}</button>`,
     )
     .join('');
   $('hero').hidden = page !== 0;
@@ -155,7 +161,8 @@ function render() {
     const total = foodShelf().length;
     $('foodCount').textContent = total ? ' · ' + total + ' 种' : '';
   }
-  if (page === 2) return order();
+  if (page === 2) return renderOrderWeek();
+  if (page === 7) return order();
   if (page === 3) return diary();
   $('content').innerHTML =
     `<div class="bar menu-bar"><h2>${page ? '我的收藏' : '厨房菜单'}<small id="total"></small></h2>
@@ -243,7 +250,7 @@ function add(id, num = 1) {
   db.basket[id] = (db.basket[id] || 0) + num;
   if (!db.basket[id]) delete db.basket[id];
   save();
-  if (page !== 2) msg('已加入点菜单');
+  if (page !== 7 && page !== 2) msg('已加入点菜单');
 }
 function switchEnergy() {
   db.show = !db.show;
