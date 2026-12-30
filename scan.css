@@ -542,6 +542,25 @@ button#previewFrame canvas {
   gap: 0.42rem;
   margin: 0.67rem 0 1rem;
 }
+.similar-plates {
+  margin: 0 0 0.65rem;
+  padding: 0.54rem 0.85rem;
+  background: #f4f7f1;
+  border: 1px solid #e1eadc;
+  border-radius: 14px;
+}
+.similar-plates summary {
+  color: var(--green);
+  font-size: 0.92rem;
+  cursor: pointer;
+  font-weight: 620;
+}
+.similar-plates .option-set {
+  margin: 0.6rem 0 0.26rem;
+}
+.similar-plates .chip {
+  background: white;
+}
 .option-set:empty {
   display: none;
 }

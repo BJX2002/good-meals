@@ -332,7 +332,7 @@ async function model(buffer,keepShape=false) {
 }
 const parse=bytes=>JSON.parse(new TextDecoder().decode(bytes));
 async function start(mode){
-  importScripts(here('ort.wasm.min.js'),here('engine.js?v=week8'));
+  importScripts(here('ort.wasm.min.js'),here('engine.js?v=order10'));
   ort.env.wasm.numThreads=1;
   ort.env.wasm.proxy=false;
   ort.env.logLevel='error';

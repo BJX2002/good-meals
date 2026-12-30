@@ -10,7 +10,16 @@ const mealDefault = () => {
   const h = new Date().getHours();
   return h < 5 ? '加餐' : h < 11 ? '早餐' : h < 15 ? '午餐' : h < 21 ? '晚餐' : '加餐';
 };
-let db = { user: [], reviews: {}, fav: [], basket: {}, logs: [], savedFoods: [], energy: {}, show: false };
+let db = {
+  user: [],
+  reviews: {},
+  fav: [],
+  basket: {},
+  logs: [],
+  savedFoods: [],
+  energy: {},
+  show: false,
+};
 let page = 0,
   cat = -1,
   q = '',
@@ -33,7 +42,8 @@ function readDB() {
       const data = JSON.parse(previousStore);
       if (!data || !['logs', 'user', 'fav'].every((k) => Array.isArray(data[k])))
         throw new Error('invalid data');
-      if (data.savedFoods !== undefined && !Array.isArray(data.savedFoods)) throw new Error('invalid foods');
+      if (data.savedFoods !== undefined && !Array.isArray(data.savedFoods))
+        throw new Error('invalid foods');
       Object.assign(db, { savedFoods: [] }, data);
     }
   } catch {
@@ -83,6 +93,7 @@ function closePop() {
   $('modal').close();
 }
 function go(p, updateURL = true) {
+  if (p === 7) p = 2; // Old #basket links use the single weekly order too.
   if (p === 4 && page !== 4) resetShelf();
   if (p === 6 && page !== 6) lunchPanel = 'boxes';
   stationFilter = '';
@@ -114,15 +125,24 @@ function startKitchen() {
     }
   });
   page = Math.max(0, pageKeys.indexOf(location.hash.slice(1)));
+  if (page === 7) page = 2;
+  window.addEventListener('pageshow', () => {
+    if (orderMonday) orderRefreshFromDisk();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && orderMonday) orderRefreshFromDisk();
+  });
+  window.addEventListener('resize', orderFitPreview);
   render();
   window.addEventListener('hashchange', () => {
     closePop();
     if ($('scanDialog').open) closeScan();
-    if (location.hash === '#order') orderMonday = orderFirstMonday();
+    if (['#order', '#basket'].includes(location.hash)) orderMonday = orderFirstMonday();
     go(Math.max(0, pageKeys.indexOf(location.hash.slice(1))), false);
     openCameraLink();
   });
   window.addEventListener('storage', (e) => {
+    if (e.key === null && orderMonday) orderRefreshFromDisk();
     if (e.key?.startsWith(orderKeyPrefix)) {
       orderStorageChanged(e.key);
       return;
@@ -139,8 +159,7 @@ function startKitchen() {
   openCameraLink();
 }
 function render() {
-  const count = Object.values(db.basket).reduce((a, b) => a + b, 0);
-  const orderTarget = count && (page === 0 || page === 1 || page === 7) ? 7 : 2;
+  const count = orderSummary(orderGet(orderMonday || orderFirstMonday()).plan).qty;
   $('nav').innerHTML = [
     [0, '菜单', 'food'],
     [1, '收藏', 'heart'],
@@ -150,7 +169,7 @@ function render() {
   ]
     .map(
       ([i, x, symbol]) =>
-        `<button ${page === i || (page === 4 && i === 3) || (page === 5 && i === 6) || (page === 7 && i === 2) ? 'class="on" aria-current="page"' : ''} onclick="go(${i === 2 ? orderTarget : i})">${icon(symbol)}<span>${x}</span>${i === 2 && count ? '<em>' + count + '</em>' : ''}</button>`,
+        `<button ${page === i || (page === 4 && i === 3) || (page === 5 && i === 6) ? 'class="on" aria-current="page"' : ''} onclick="go(${i})">${icon(symbol)}<span>${x}</span>${i === 2 ? '<em id="ordNavCount"' + (count ? '' : ' hidden') + '>' + count + '</em>' : ''}</button>`,
     )
     .join('');
   $('hero').hidden = page !== 0;
@@ -162,7 +181,6 @@ function render() {
     $('foodCount').textContent = total ? ' · ' + total + ' 种' : '';
   }
   if (page === 2) return renderOrderWeek();
-  if (page === 7) return order();
   if (page === 3) return diary();
   $('content').innerHTML =
     `<div class="bar menu-bar"><h2>${page ? '我的收藏' : '厨房菜单'}<small id="total"></small></h2>
@@ -171,7 +189,7 @@ function render() {
     <button class="shuffle" onclick="randomDish()">${icon('die')}帮我选一道</button>
     </div>
     <div class="tools" aria-label="菜品筛选">${['全部', ...cats, '自创菜', '已评分'].map((x, i) => `<button aria-pressed="${cat === i - 1}" class="${cat === i - 1 ? 'on' : ''}" onclick="setCategory(${i - 1})">${x}</button>`).join('')}</div>
-    ${photoNote(true)}<div id="cards"></div>`;
+    ${photoNote(true)}<div id="cards"></div>${page === 0 ? menuBackup() : ''}`;
   cards();
 }
 function setCategory(next) {
@@ -185,7 +203,10 @@ function setCategory(next) {
   cards();
 }
 function matches() {
-  const search = q.trim().toLowerCase().replace(/打[拋泡]/g, '打抛');
+  const search = q
+    .trim()
+    .toLowerCase()
+    .replace(/打[拋泡]/g, '打抛');
   return all().filter(
     (d) =>
       (!page || db.fav.includes(d.id)) &&
@@ -209,6 +230,7 @@ function randomDish() {
 }
 function cards() {
   const m = matches();
+  const counts = orderSummary(orderGet(orderMonday || orderFirstMonday()).plan).counts;
   $('total').textContent = m.length + ' 道';
   const featured = ['C01', 'P01', 'C06', 'C03', 'F04', 'C04', 'B02', 'C02', 'C05'];
   const pics = featured
@@ -220,7 +242,7 @@ function cards() {
     (m.length
       ? `<div class="${compactMenu ? 'list' : 'grid'}">${pics
           .concat(other)
-          .map((d, i) => card(d, !compactMenu, i < 4))
+          .map((d, i) => card(d, !compactMenu, i < 4, counts))
           .join('')}</div>`
       : '') +
     (!m.length
@@ -228,13 +250,13 @@ function cards() {
       : '');
   loadDishPhotos();
 }
-function card(d, pic, eager = false) {
+function card(d, pic, eager = false, counts) {
   const id = d.id,
     r = db.reviews[id]?.score,
     l = db.fav.includes(id),
-    b = db.basket[id];
+    b = counts?.get(id);
   const heart = `<button class="fav icon-btn ${l ? 'love' : ''}" aria-pressed="${l}" aria-label="收藏${esc(d.n)}" onclick="favorite('${id}')">${icon('heart')}</button>`;
-  const addBtn = `<button class="plus icon-btn ${b ? 'pick' : ''}" aria-label="点一份${esc(d.n)}" onclick="add('${id}')">${b || icon('plus')}</button>`;
+  const addBtn = `<button class="plus icon-btn ${b ? 'pick' : ''}" aria-label="给${esc(d.n)}选日期" onclick="orderFromMenu('${id}')">${b || icon('plus')}</button>`;
   const how = stationFilter && prepMethod(d);
   const title = `<div class="dish-copy"><button class="name" onclick="detail('${id}')">${esc(d.n)}</button><small>${how ? how.method + ' · 约 ' + (validPrepMinutes(db.prep?.minutes?.[id]) ? db.prep.minutes[id] : how.minutes) + ' 分钟' : dishCaption(d)}${r ? ' · ★ ' + r + '/10' : ''}</small></div>`;
   return pic
@@ -246,12 +268,7 @@ function favorite(id) {
   persist();
   cards();
 }
-function add(id, num = 1) {
-  db.basket[id] = (db.basket[id] || 0) + num;
-  if (!db.basket[id]) delete db.basket[id];
-  save();
-  if (page !== 7 && page !== 2) msg('已加入点菜单');
-}
+
 function switchEnergy() {
   db.show = !db.show;
   persist();
@@ -271,7 +288,9 @@ function changeDay(delta) {
   diary();
 }
 function itemText(item) {
-  return (item.n || '未命名') + ' ' + Nutrition.round(item.amount) + ' ' + (Nutrition.units[item.unit] || '');
+  return (
+    (item.n || '未命名') + ' ' + Nutrition.round(item.amount) + ' ' + (Nutrition.units[item.unit] || '')
+  );
 }
 function diary() {
   const logs = db.logs.filter((x) => x.day === day);

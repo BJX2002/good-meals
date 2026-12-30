@@ -1,6 +1,6 @@
 'use strict';
-// Friend orders only share the menu, date helpers and pictures with the kitchen.
-// One independent key per Monday. No edits to the cook's plans, basket or diary.
+// One independent key per Monday. Guest orders never modify the cook's plans
+// or diary. Previously undated dishes are assigned only on explicit selection.
 const orderKeyPrefix = 'goodmeals-guest-v1:';
 const orderKinds = ['全部', '鸡肉', '牛肉', '猪肉', '海鲜'];
 const orderSlots = { main: '主菜', side: '配菜', staple: '主食' };
@@ -23,10 +23,18 @@ function orderShortDate(date) {
 }
 const orderQuantity = (n) => (Number.isInteger(n) && n >= 1 && n <= 9 ? n : 1);
 const orderKindValid = (kind) => Number.isInteger(kind) && kind >= 0 && kind < orderKinds.length;
+// An empty day is persistent. Changing filters, reopening the tab or selecting
+// every visible suggestion must not put a deleted lunch back into the order.
+function orderEmpty() {
+  return { picked: false, qty: 1, main: '', side: '', staple: '', small: false, custom: '', memo: '' };
+}
+function orderHasDish(d) {
+  return !!(d.main || d.side || d.staple || d.custom?.trim());
+}
 function orderDefaultMeal(main, side) {
   const special = lunchSpecial[main];
   const staple = special && special[0] !== 'rice' ? '' : 'R01';
-  return { picked: false, qty: 1, main, side: special ? '' : side, staple, small: false };
+  return { ...orderEmpty(), main, side: special ? '' : side, staple };
 }
 function orderSuggestions(kind, turn) {
   // A filter changes suggestions, never an already selected day's order.
@@ -54,23 +62,59 @@ function orderSuggestions(kind, turn) {
     return orderDefaultMeal(main.id, side.id);
   });
 }
-function orderNew() {
-  return { kind: 0, turn: 0, days: orderSuggestions(0, 0), nick: '', note: '' };
+function orderNew(blank = false) {
+  return {
+    version: 2,
+    kind: 0,
+    turn: 0,
+    days: blank ? lunchDayNames.map(() => orderEmpty()) : orderSuggestions(0, 0),
+    nick: '',
+    note: '',
+  };
 }
-function orderSuggest(plan, kind, turn) {
+function orderSuggested(day) {
+  return !day.picked && orderHasDish(day);
+}
+function orderSuggest(plan, kind, turn, includeBlank = false) {
   if (!orderKindValid(kind) || plan.days.every((d) => d.picked)) return false;
   plan.kind = kind;
   plan.turn = turn;
   const next = orderSuggestions(kind, turn);
-  plan.days = plan.days.map((old, i) => (old.picked ? old : next[i]));
+  plan.days = plan.days.map((old, i) =>
+    old.picked || (!includeBlank && !orderHasDish(old)) ? old : next[i],
+  );
   return true;
 }
 function orderCheckAll(plan, picked) {
-  for (const day of plan.days) day.picked = picked;
-  if (!picked) plan.kind = 0;
+  if (!picked) {
+    Object.assign(plan, orderNew(true));
+    return;
+  }
+  for (const day of plan.days) if (orderSuggested(day)) day.picked = true;
+}
+function orderSetDay(plan, index, meal) {
+  plan.days[index] = meal ? { ...meal, picked: true } : orderEmpty();
+  if (!meal && !plan.days.some((d) => d.picked)) plan.note = '';
+}
+function orderPlaceDish(day, id) {
+  const dish = get(id),
+    slot = orderSlot(dish);
+  if (!slot) return;
+  const meal =
+    day.picked && !day.custom
+      ? { ...day }
+      : { ...orderEmpty(), memo: day.picked ? day.memo : '', qty: day.picked ? day.qty : 1 };
+  if (meal[slot] === id) meal.qty = Math.min(meal.qty + 1, 9);
+  else if (slot === 'main') orderMainChange(meal, id, '');
+  else {
+    meal[slot] = id;
+    if (slot === 'staple') meal.small = false;
+  }
+  return meal;
 }
 function orderMainChange(meal, id, fallback) {
   if (meal.main === id) return;
+  meal.custom = '';
   const wasSpecial = !!lunchSpecial[meal.main];
   meal.main = id;
   if (lunchSpecial[id]) {
@@ -79,7 +123,7 @@ function orderMainChange(meal, id, fallback) {
     meal.staple = next.staple;
     meal.small = false;
   } else if (wasSpecial) {
-    if (!meal.side) meal.side = fallback || 'V08';
+    if (!meal.side && fallback) meal.side = fallback;
     if (!meal.staple) meal.staple = 'R01';
     meal.small = false;
   }
@@ -114,22 +158,47 @@ function orderClean(data) {
   if (!data || !Array.isArray(data.days) || data.days.length !== 5) throw Error('week');
   const turn = Number.isInteger(data.turn) && data.turn >= 0 && data.turn < 100000 ? data.turn : 0;
   const kind = orderKindValid(data.kind) ? data.kind : 0;
-  const days = data.days.map((d) => {
-    if (!d || !d.main) throw Error('meal');
+  const legacy = data.version !== 2;
+  const original = legacy ? orderSuggestions(kind, turn) : null;
+  const days = data.days.map((d, index) => {
+    if (!d) throw Error('meal');
     for (const id of [d.main, d.side, d.staple]) {
       if (typeof id !== 'string' || (id !== '' && !/^(?:[CBPFVRX]\d\d|U\d+(?:x\d+)?)$/.test(id)))
         throw Error('dish');
     }
+    // v9 used to leave the cancelled dish and its quantity in unpicked rows.
+    // Carry over the choices that were saved, not cancelled edits.
+    if (d.picked !== true) {
+      if (legacy)
+        return d.qty === 1 &&
+          !d.small &&
+          Object.keys(orderSlots).every((k) => d[k] === original[index][k])
+          ? original[index]
+          : orderEmpty();
+      if (!d.main) return orderEmpty();
+      return { ...orderEmpty(), main: d.main, side: d.side, staple: d.staple };
+    }
+    const custom = orderOneLine(d.custom, 80).trim();
+    if (!custom && !d.main && !d.side && !d.staple) throw Error('empty');
     return {
-      picked: d.picked === true,
+      picked: true,
       qty: orderQuantity(d.qty),
-      main: d.main,
-      side: d.side,
-      staple: d.staple,
-      small: d.small === true && d.staple === 'R01',
+      main: custom ? '' : d.main,
+      side: custom ? '' : d.side,
+      staple: custom ? '' : d.staple,
+      small: !custom && d.small === true && d.staple === 'R01',
+      custom,
+      memo: orderOneLine(d.memo, 100).trim(),
     };
   });
-  return { kind, turn, days, nick: orderOneLine(data.nick, 24), note: orderOneLine(data.note, 180) };
+  return {
+    version: 2,
+    kind,
+    turn,
+    days,
+    nick: orderOneLine(data.nick, 24),
+    note: orderOneLine(data.note, 180),
+  };
 }
 function orderGet(mon = orderMonday) {
   if (orderCopies.has(mon)) return orderCopies.get(mon);
@@ -170,21 +239,37 @@ function orderStorageChanged(key) {
   if (!orderCopies.has(mon)) return;
   const state = orderCopies.get(mon);
   if (state.issue) return;
-  if (mon === orderMonday && page === 2 && $('modal').open) {
-    state.conflict = true;
-    state.issue = '另一页已改动点单。这里的修改暂时保留，请核对后复制，再刷新页面。';
-    const alert = $('orderStatus');
-    if (alert) alert.textContent = state.issue;
-    return;
-  }
+  const shown = mon === orderMonday && page === 2;
+  const preview = shown && $('modal')?.open && $('ordText');
   orderCopies.delete(mon);
-  if (mon === orderMonday && page === 2) renderOrderWeek();
+  if (shown) renderOrderWeek();
+  if (preview) {
+    // A preview is a snapshot, never let a deleted item remain exportable.
+    const summary = orderSummary(orderGet().plan);
+    if (!summary.qty || summary.missing.length) {
+      closePop();
+      msg('另一页更新了周单，请重新核对。');
+      return;
+    }
+    orderReview();
+    if ($('orderStatus')) $('orderStatus').textContent = '另一页更新了周单，请核对上面的新内容。';
+  } else if ($('modal')?.open && orderDraft?.mon === mon && $('orderStatus')) {
+    $('orderStatus').textContent = '另一页更新了周单。保存前会核对这一天。';
+  }
 }
 function orderIsValid(day) {
   return (
-    !!get(day.main) &&
+    orderHasDish(day) &&
     ['main', 'side', 'staple'].every((slot) => !day[slot] || orderSlot(get(day[slot])) === slot)
   );
+}
+function orderRefreshFromDisk(mon = orderMonday) {
+  const state = orderCopies.get(mon);
+  if (!state || state.issue) return;
+  try {
+    if (localStorage.getItem(orderKeyPrefix + mon) !== state.raw)
+      orderStorageChanged(orderKeyPrefix + mon);
+  } catch {}
 }
 function orderTitle(id) {
   return get(id)?.n || '菜已移除，请重新选';
@@ -197,9 +282,9 @@ function orderStaple(meal) {
   return '不加主食';
 }
 function orderDescription(meal) {
-  const parts = [orderTitle(meal.main)];
-  if (meal.side) parts.push(orderTitle(meal.side));
-  if (meal.staple || !['F11', 'C06'].includes(meal.main)) parts.push(orderStaple(meal));
+  if (meal.custom) return meal.custom;
+  const parts = [meal.main, meal.side].filter(Boolean).map(orderTitle);
+  if (meal.staple || (meal.main && !['F11', 'C06'].includes(meal.main))) parts.push(orderStaple(meal));
   return parts.join(' + ');
 }
 function orderSummary(plan) {
@@ -224,18 +309,19 @@ function orderText(mon, plan) {
   const nick = orderOneLine(plan.nick, 24).trim(),
     note = orderOneLine(plan.note, 180).trim();
   const date = lunchMD(mon) + ' – ' + lunchMD(lunchShift(mon, 4));
-  const lines = [(nick ? nick + '的' : '我的') + '午餐单 🍱', date + ' · 共 ' + qty + ' 份'];
-  for (const i of picked) {
-    const day = plan.days[i];
-    lines.push(
-      lunchDayNames[i] +
-        ' ' +
-        lunchMD(lunchShift(mon, i)) +
-        '　' +
-        orderDescription(day) +
+  const lines = [
+    (nick ? nick + '的' : '我的') + '午餐单 🍱',
+    date + ' · ' + picked.length + ' 天 · 共 ' + qty + ' 份',
+  ];
+  for (const [i, day] of plan.days.entries()) {
+    const memo = orderOneLine(day.memo, 100).trim();
+    const detail = day.picked
+      ? orderOneLine(orderDescription(day), 340).trim() +
         ' × ' +
-        day.qty,
-    );
+        day.qty +
+        (memo ? '（' + memo + '）' : '')
+      : '未点';
+    lines.push(lunchDayNames[i] + ' ' + lunchMD(lunchShift(mon, i)) + '　' + detail);
   }
   if (note) lines.push('备注　' + note);
   return lines.join('\n');

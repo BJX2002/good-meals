@@ -227,7 +227,7 @@ function renderScan() {
     body = `<div class="shoot"><video autoplay playsinline muted id="feed"></video><p>${plate ? '将食物放在画面中央。' : '靠近标签，让表头、单位和能量行都清晰可见。'}</p><div class="row"><button class="on" onclick="backToInput()">取消</button><button class="dark" onclick="shutter()">${icon('camera')}拍下照片</button></div></div>`;
   if (stage === 'working')
     body = `<div class="progress-photo" id="previewFrame"></div><div class="progress-area">${fallbackMessage()}<strong id="scanStatus" role="status">正在处理图片…</strong><progress id="loading" max="100"></progress><span class="muted" id="loadNote">这一步只在本机处理</span>
-    <div class="actions"><button class="on" onclick="backToInput()">取消识别</button>${draft.adding ? '' : '<button class="link" onclick="manualScan()">直接填写</button>'}</div>${canUseVision() && !draft.fallbackNote ? '<button class="link vision-shortcut" type="button" onclick="askVision()">改用智谱识别</button>' : ''}</div>`;
+    <div class="actions"><button class="on" onclick="backToInput()">取消识别</button>${draft.adding ? '' : `<button class="link" onclick="manualScan()">${plate ? '直接搜或写菜名' : '直接填营养表'}</button>`}</div>${canUseVision() && !draft.fallbackNote ? '<button class="link vision-shortcut" type="button" onclick="askVision()">改用智谱识别</button>' : ''}</div>`;
   if (stage === 'review') body = reviewPanel();
   if (stage === 'crop') body = cropPanel();
   dialog.innerHTML = `<div class="row scan-head"><h2 id="scanTitle">${title}</h2><div class="sub">${review ? eyeButton('scanEnergy()') : ''}<button type="button" class="icon-btn" aria-label="${draft.adding ? '返回这一餐' : '关闭拍照记录'}" onclick="${draft.adding ? 'stopExtra()' : 'closeScan()'}">${icon('close')}</button></div></div>
@@ -349,6 +349,7 @@ function readTextLabel() {
 }
 function manualScan() {
   clearVision();
+  draft.fallbackNote = '';
   draft.token++;
   if (inference?.active) endEngine();
   draft.stage = 'review';
@@ -379,7 +380,8 @@ function updateProgress(stage, done, total) {
   };
   const p = $('loading'),
     pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : null;
-  $('scanStatus').textContent = (messages[stage] || '正在识别') + (pct == null ? '…' : ' · ' + pct + '%');
+  $('scanStatus').textContent =
+    (messages[stage] || '正在识别') + (pct == null ? '…' : ' · ' + pct + '%');
   if (pct == null) p.removeAttribute('value');
   else p.value = pct;
   $('loadNote').textContent =
@@ -444,7 +446,9 @@ async function beginAnalysis(canvas, keepOriginal = false, fallbackNote = '') {
           : '没有辨认出食物。可以框选餐盘重试，或直接选食物。';
         current.maybeLabel = result.maybeLabel;
       } else {
-        current.picks = result.picks;
+        current.picks = [
+          ...new Set([...result.picks, ...(result.alternatives || []).filter((id) => MealLibrary[id])]),
+        ];
         current.extras = result.extras;
         current.weak = result.weak;
         current.items = [libraryItem(result.picks[0])];
@@ -514,7 +518,9 @@ function setupCrop() {
     box = $('cropBox'),
     image = canvasPhoto(draft.photo, 1100);
   host.prepend(image);
-  draft.cut = draft.adding ? { x: 0.24, y: 0.24, w: 0.52, h: 0.52 } : { x: 0.07, y: 0.08, w: 0.86, h: 0.84 };
+  draft.cut = draft.adding
+    ? { x: 0.24, y: 0.24, w: 0.52, h: 0.52 }
+    : { x: 0.07, y: 0.08, w: 0.86, h: 0.84 };
   const clamp = (x, a, b) => Math.max(a, Math.min(x, b));
   let drag = null;
   function paint() {
@@ -566,9 +572,12 @@ function setupCrop() {
     drag = null;
   };
   box.onkeydown = (e) => {
-    const d = { ArrowLeft: [-0.02, 0], ArrowRight: [0.02, 0], ArrowUp: [0, -0.02], ArrowDown: [0, 0.02] }[
-      e.key
-    ];
+    const d = {
+      ArrowLeft: [-0.02, 0],
+      ArrowRight: [0.02, 0],
+      ArrowUp: [0, -0.02],
+      ArrowDown: [0, 0.02],
+    }[e.key];
     if (d) {
       e.preventDefault();
       move({ ...draft.cut }, d[0], d[1], e.shiftKey ? 'se' : '');
@@ -709,7 +718,9 @@ function chip(id, func, prefix = '') {
 function foodReview() {
   const d = draft,
     options = d.picks.filter((id) => !d.items.some((it) => it.id === id));
-  const active = new Set(d.items.flatMap((it) => [it.id, ...Object.keys(MealLibrary[it.id]?.recipe || {})]));
+  const active = new Set(
+    d.items.flatMap((it) => [it.id, ...Object.keys(MealLibrary[it.id]?.recipe || {})]),
+  );
   const extra = d.extras.filter(
     (id) => !active.has(id) && !Object.keys(MealLibrary[id]?.recipe || {}).some((k) => active.has(k)),
   );
@@ -724,6 +735,16 @@ function foodReview() {
             .slice(0, 4)
             .map((id) => chip(id, 'replaceFirst'))
             .join('')}</div>`
+        : ''
+    }
+    ${
+      options.length > 4 && d.items.length
+        ? `<details class="similar-plates"><summary>查看其他相似菜名</summary>
+        <div class="option-set">${options
+          .slice(4)
+          .map((id) => chip(id, 'replaceFirst'))
+          .join('')}</div>
+        <button class="link" onclick="openFoodSearch(0)">都不对，直接搜或写菜名</button></details>`
         : ''
     }
     ${spotChips(extra)}
@@ -921,14 +942,18 @@ function filterFood(query) {
         .sort((a, b) => Number(norm(b[1].n).startsWith(value)) - Number(norm(a[1].n).startsWith(value)))
         .map((x) => x[0])
     : common;
-  const unique = menu.filter((id, i) => menu.findIndex((k) => MealLibrary[k].n === MealLibrary[id].n) === i);
+  const unique = menu.filter(
+    (id, i) => menu.findIndex((k) => MealLibrary[k].n === MealLibrary[id].n) === i,
+  );
   const custom = db.user
     .map((d, i) => ({ d, i }))
     .filter((x) => norm(x.d.n).includes(value))
     .slice(0, 4);
   $('foodResults').innerHTML =
     pastFoodChips(value) +
-    custom.map((x) => `<button class="chip" onclick="selectCustom(${x.i})">${esc(x.d.n)}</button>`).join('') +
+    custom
+      .map((x) => `<button class="chip" onclick="selectCustom(${x.i})">${esc(x.d.n)}</button>`)
+      .join('') +
     unique
       .slice(0, 15)
       .map((id) => chip(id, 'chooseFood'))
@@ -1017,7 +1042,8 @@ function typePackCount(value) {
   const it = draft.items[0],
     size = packageBase(it);
   draft.countEdited = true;
-  draft.invalidPack = !size && value ? 'packSize' : value && !Nutrition.positive(value) ? 'packCount' : '';
+  draft.invalidPack =
+    !size && value ? 'packSize' : value && !Nutrition.positive(value) ? 'packCount' : '';
   if (!size && value) $('packHint').textContent = '请先填左边的包装规格，才能换算。';
   const amount = size && Nutrition.positive(value) ? Number((size * value).toFixed(6)) : '';
   Object.assign(it, { unit: it.by, amount });
@@ -1051,7 +1077,9 @@ function labelReview() {
         .map((b, j) => {
           const choice = read.pairedChoices?.[j];
           const energyText =
-            db.show && choice ? ' · ' + choice.energy + (choice.energyUnit === 'kj' ? ' 千焦' : ' 千卡') : '';
+            db.show && choice
+              ? ' · ' + choice.energy + (choice.energyUnit === 'kj' ? ' 千焦' : ' 千卡')
+              : '';
           return `<button class="chip ${b.by === it.by && b.base === +it.base ? 'selected' : ''}" onclick="selectBasis(${j})">每${b.base === 1 && ['pack', 'serving'].includes(b.by) ? '' : b.base}${Nutrition.units[b.by]}${energyText}</button>`;
         })
         .join('')}</div>`
@@ -1146,7 +1174,9 @@ function changeEatenUnit(unit) {
   const it = draft.items[0];
   if (it.unit === unit) return;
   const haveSize = Nutrition.positive(it.size) && Nutrition.positive(it.amount);
-  it.amount = haveSize ? Number((unit === it.by ? it.amount / it.size : it.amount * it.size).toFixed(6)) : '';
+  it.amount = haveSize
+    ? Number((unit === it.by ? it.amount / it.size : it.amount * it.size).toFixed(6))
+    : '';
   it.unit = unit;
   renderScan();
 }
@@ -1176,7 +1206,8 @@ async function storeScan(saveOnly = false) {
   if (d.loadingPhoto) return showScanIssue('缩略图还在读取，稍等一下再保存。');
   if (d.learning) return showScanIssue('正在准备下次拍照提醒，请稍等或取消勾选。');
   if (!items.length) return showScanIssue('请先选择一种食物。');
-  if (!saveOnly && (!d.day || !$('when').checkValidity())) return showScanIssue('请选择记录日期。', 'when');
+  if (!saveOnly && (!d.day || !$('when').checkValidity()))
+    return showScanIssue('请选择记录日期。', 'when');
   if (saveOnly && d.mode === 'label' && !items[0].n.trim())
     return showScanIssue('给这款零食或饮料起个名字，下次更好找。', 'snackName');
   if (d.mode === 'label' && d.invalidPack)

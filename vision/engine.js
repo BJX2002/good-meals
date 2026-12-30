@@ -12,7 +12,17 @@
 
   // Rectify a rotated region directly into the model's RGB, planar float tensor.
   // Keeping this independent of Canvas also permits the exact same CPU tests in Node.
-  function sample(im, box, W, H, mean, std, output = new Float32Array(W * H * 3), stride = W, offset = 0) {
+  function sample(
+    im,
+    box,
+    W,
+    H,
+    mean,
+    std,
+    output = new Float32Array(W * H * 3),
+    stride = W,
+    offset = 0,
+  ) {
     const { data, w, h } = im;
     const stepX = box.w / W,
       stepY = box.h / H,
@@ -101,11 +111,13 @@
     const reject = top.id.startsWith('!') || top.score < 0.219 || top.score < negative.score + 0.006;
     if (reject)
       return { picks: [], extras: [], reject: true, maybeLabel: ['!8', '!9'].includes(top.id), feature };
-    const weak = top.score < 0.255 || top.score - negative.score < 0.024 || top.score - res[1].score < 0.007;
+    const weak =
+      top.score < 0.255 || top.score - negative.score < 0.024 || top.score - res[1].score < 0.007;
     // A distant runner-up is rarely useful to someone checking a dish name.
     let picks = res
       .filter(
-        (x) => !x.id.startsWith('!') && x.score >= top.score - 0.024 && x.score >= negative.score + 0.006,
+        (x) =>
+          !x.id.startsWith('!') && x.score >= top.score - 0.024 && x.score >= negative.score + 0.006,
       )
       .slice(0, 5)
       .map((x) => x.id);
@@ -121,6 +133,18 @@
       }
       return { picks, weak, extras: [] };
     }
+    // When several foods look alike, give the person a few more close
+    // matches to inspect. They never change the first pick or add portions.
+    const alternatives = weak
+      ? res
+          .filter(
+            (x) =>
+              !x.id.startsWith('!') && x.score >= top.score - 0.015 && x.score >= negative.score + 0.006,
+          )
+          .slice(0, 12)
+          .map((x) => x.id)
+          .filter((id) => !picks.includes(id))
+      : [];
     // A crop can contain another dish even if the centre is an easy match.
     // Distinct regions are opt-in suggestions, never silently summed.
     // The user's own menu is a useful tie-breaker for very close, low
@@ -153,7 +177,13 @@
         ]) {
       const offsetX = Math.min(im.w * 0.26, (im.w - side) / 2),
         offsetY = Math.min(im.h * 0.26, (im.h - side) / 2);
-      const rect = { cx: im.w / 2 + dx * offsetX, cy: im.h / 2 + dy * offsetY, w: side, h: side, angle: 0 };
+      const rect = {
+        cx: im.w / 2 + dx * offsetX,
+        cy: im.h / 2 + dy * offsetY,
+        w: side,
+        h: side,
+        angle: 0,
+      };
       const list = rank(await encode(rect), labels, vectors);
       const consensus = (x) => x.score + 0.18 * globalScores.get(x.id);
       const simple = list
@@ -191,12 +221,13 @@
       const choices = [...new Set([first.id, ...picks, ...first.list.slice(0, 2).map((x) => x.id)])];
       picks = choices.filter((id) => id !== second.id && !id.startsWith('!')).slice(0, 5);
       const { id, box, score } = second;
-      return { picks, weak: true, feature, spots: [{ id, box, score }], extras: [id] };
+      return { picks, weak: true, feature, spots: [{ id, box, score }], extras: [id], alternatives: [] };
     }
     const spots = [...regions.values()].sort((a, b) => b.score - a.score).slice(0, 3);
     return {
       picks,
       weak,
+      alternatives,
       feature,
       spots,
       extras: spots.map((x) => x.id),

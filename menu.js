@@ -125,7 +125,7 @@ function detail(id) {
     r = db.reviews[id] || {};
   pop(
     d.n,
-    `${dishPicture(d, 'detail')}${photoNote()}<p class="detail-caption">${cats[d.c]}${prepMethod(d) && /^\d+\s*分钟/.test(d.a) ? '' : ' · ' + dishCaption(d)}</p>${prepInfo(d)}<div class="box">预计冷冻表现　<span class="star">${'★'.repeat(d.f) + '☆'.repeat(5 - d.f)}</span><br><small>${d.f <= 2 ? '建议现做，复热容易影响口感。' : d.f === 3 ? '建议先冻一份试试口感。' : '适合尝试分装冷冻。'} 仅供参考</small></div><p style="white-space:pre-wrap">${esc(d.note || '默认不加葱类和香菜。使用现成酱料时请核对配料表。')}</p><div class="row"><button class="on" onclick="closePop();add('${id}')">＋ 点这道</button><button class="on" onclick="record('${id}')">记一餐</button>${id.startsWith('U') ? `<button onclick="edit('${id}')">编辑</button>` : ''}</div>
+    `${dishPicture(d, 'detail')}${photoNote()}<p class="detail-caption">${cats[d.c]}${prepMethod(d) && /^\d+\s*分钟/.test(d.a) ? '' : ' · ' + dishCaption(d)}</p>${prepInfo(d)}<div class="box">预计冷冻表现　<span class="star">${'★'.repeat(d.f) + '☆'.repeat(5 - d.f)}</span><br><small>${d.f <= 2 ? '建议现做，复热容易影响口感。' : d.f === 3 ? '建议先冻一份试试口感。' : '适合尝试分装冷冻。'} 仅供参考</small></div><p style="white-space:pre-wrap">${esc(d.note || '默认不加葱类和香菜。使用现成酱料时请核对配料表。')}</p><div class="row"><button class="on" onclick="orderFromMenu('${id}')">＋ 选日期点这道</button><button class="on" onclick="record('${id}')">记一餐</button>${id.startsWith('U') ? `<button onclick="edit('${id}')">编辑</button>` : ''}</div>
 <form onsubmit="event.preventDefault();review('${id}')"><label>我的复热评分 · 10 分制</label><select id="score" aria-label="复热评分"><option value="">还没试过</option>${Array.from({ length: 10 }, (_, j) => `<option ${r.score == 10 - j ? 'selected' : ''} value="${10 - j}">${10 - j} 分</option>`).join('')}</select><label>试吃笔记</label><textarea id="taste" placeholder="冻了几天？复热后会出水吗？">${esc(r.note)}</textarea><button class="dark">保存评价</button></form>`,
   );
   loadDishPhotos($('modal'));
@@ -187,28 +187,10 @@ function removeDish(id) {
   closePop();
   render();
 }
-function order() {
-  let items = Object.keys(db.basket).filter((id) => get(id));
-  $('content').innerHTML =
-    `${orderTabs(7)}<h2>点菜单</h2>${items.length ? photoNote() : ''}<p class="muted">复制点菜单会带上菜名、份数和点菜备注。日记、评分和热量都不会分享。</p><div class="box">${items.length ? items.map((id) => `<div class="row chosen-dish">${dishPicture(get(id), 'thumb')}<b>${esc(get(id).n)}</b><div class="sub"><button aria-label="减少一份" onclick="add('${id}',-1)">−</button>${db.basket[id]}<button aria-label="增加一份" onclick="add('${id}')">＋</button></div></div>`).join('') + `<label>点菜备注</label><textarea id="request" placeholder="有忌口或希望搭配的蔬菜，可以写在这里" oninput="db.request=this.value">${esc(db.request)}</textarea><div class="row wrap"><button class="dark" onclick="copyOrder()">复制点菜单</button><button onclick="if(confirm('清空点菜单？')){db.basket={};db.request='';save()}">清空</button></div>` : '点菜单还是空的，去菜单选几道喜欢的菜吧。'}</div><section class="box wk-wishes"><h3>这周想吃什么</h3><p class="muted">和朋友商量午餐时，可以只发想吃的菜名。每道菜只列一次，不带份数和备注，最后由做饭的人定。</p><div class="row wrap">${items.length?'<button class="on" onclick="lunchCopyText(\'wishes\')">只复制想吃的菜</button>':''}<button class="link" onclick="go(6)">安排一周午餐${icon('next')}</button></div></section><button class="on" onclick="go(0)">继续选菜</button><div class="box"><h3>分享自创菜</h3><p class="muted">导出菜名、分类、配菜和预计冷冻表现。照片、私人做法、日记和评价不导出。对方在自己的页面导入即可。</p><button class="on" onclick="exportMenu()">导出菜单</button><label>导入菜单文件</label><input type="file" accept=".json" onchange="importMenu(this.files[0])"></div>`;
-  loadDishPhotos();
-}
-async function copyOrder() {
-  let t =
-    '今天想吃 🍚\n' +
-    Object.entries(db.basket)
-      .map(([id, n]) => get(id).n + ' × ' + n)
-      .join('\n') +
-    '\n' +
-    val('request');
-  save();
-  try {
-    await navigator.clipboard.writeText(t);
-    msg('已复制，可以发给做饭的人啦');
-  } catch {
-    pop('长按复制点菜单', '<textarea id="clip" style="height:220px">' + esc(t) + '</textarea>');
-    $('clip').select();
-  }
+function menuBackup(){
+ return `<details class="box ord-backup"><summary>自创菜备份与导入</summary>
+ <p class="muted">备份自创菜的菜名、分类、配菜和冷冻表现。照片、私人做法、日记和评价都留在本机。分享午餐请到「点菜单」。</p>
+ <button class="on" type="button" onclick="exportMenu()">导出自创菜 JSON</button><label for="menuImport">导入自创菜文件</label><input type="file" id="menuImport" accept=".json" onchange="importMenu(this.files[0])"></details>`;
 }
 function exportMenu() {
   if (!db.user.length) return msg('还没有自创菜');
