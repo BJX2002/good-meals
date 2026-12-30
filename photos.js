@@ -173,7 +173,7 @@ function endEngine() {
 function makeEngine(mode) {
   // The offline document materializes only the files the chosen tool needs.
   const files = window.OfflineData?.filesFor(mode) || null;
-  const worker = new Worker(files?.['worker.js'] || 'vision/worker.js?v=menu5');
+  const worker = new Worker(files?.['worker.js'] || 'vision/worker.js?v=vision6');
   return { mode, worker, files };
 }
 function analyzePhoto(canvas, mode, progress, focus=false) {

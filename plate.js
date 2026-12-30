@@ -46,26 +46,28 @@ const PlateRecall = (() => {
 function rememberPanel() {
   const d = draft;
   if (d.mode !== 'plate' || !d.items.length) return '';
-  const canLearn = !d.look && d.photo && (d.log || d.sourceFood);
+  const canLearn = !d.look && d.photo && !d.adding;
   const showTitle = d.remember || d.dishTitle || d.items.length > 1 || d.shelfOnly;
   if (!d.look && !canLearn && !showTitle) return '';
   return `<div class="remember-dish">
     ${d.look || canLearn ? `<label class="check-line"><input type="checkbox" id="rememberPlate" ${d.remember ? 'checked' : ''} onchange="setPhotoReminder(this.checked)">下次拍到类似的，提醒我选这份</label>` : ''}
-    ${canLearn ? `<small id="learnHint" role="status">${d.learning ? '正在本机比对缩略图…' : '勾选后从缩略图提取特征。' + (window.OfflineData ? '' : '首次使用需要加载识别模型。')}</small>` : ''}
+    ${canLearn ? `<small id="learnHint" role="status">${d.learning ? '正在本机提取照片特征…' : '下次用本机识别时提醒。' + (window.OfflineData ? '' : '首次勾选需加载本机模型。')}</small>` : ''}
     <input id="dishTitle" type="text" aria-label="给这道菜起名" maxlength="50" placeholder="选填昵称，比如我家早餐" value="${esc(d.dishTitle)}" ${showTitle ? '' : 'hidden'} oninput="draft.dishTitle=this.value">
     <small id="memoryHint" ${d.remember ? '' : 'hidden'}>仅在本机保存比对用的照片特征。编辑时取消勾选并保存，或删除这条记录，即可移除。</small>
   </div>`;
 }
-// Older diary photos may have no descriptor. Read a thumbnail only when the
-// user opts in, without running a new classification over the edited fields.
+// An old thumbnail or a cloud-first photo might have no local descriptor.
+// Compute one only on opt-in. Never replace a reviewed dish or its portions.
+function stopLearning(d) {
+  if (!d?.learning) return;
+  d.token++;
+  d.learning = d.remember = false;
+  if (inference?.active) endEngine();
+}
 async function setPhotoReminder(on) {
   const d = draft;
   d.remember = on;
-  if (!on && d.learning) {
-    d.token++;
-    d.learning = false;
-    if (inference?.active) endEngine();
-  }
+  if (!on) stopLearning(d);
   if (!on || d.look || !d.photo) return renderScan();
   const token = ++d.token;
   d.learning = true;
@@ -115,6 +117,7 @@ function restorePlate() {
 // "Recognise another" is transactional. Cancelling, a failed crop or a duplicate
 // suggestion never discards the quantities already checked on the main photo.
 function startExtra() {
+  stopLearning(draft);
   clearVision();
   draft.adding = true;
   draft.tile = null;

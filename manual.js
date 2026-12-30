@@ -1,6 +1,45 @@
 'use strict';
 const libraryEntries = Object.entries(MealLibrary);
 const byName = new Map(libraryEntries.map(([id, f]) => [f.n, id]));
+// Preserve multiword names as a whole. In particular, a block of tofu is not tofu pudding.
+const tofuNames = new Map([
+  ['tofu', 'tofu'],
+  ['板豆腐块', 'tofu'],
+  ['豆腐块', 'tofu'],
+]);
+const douhuaStyles = new Map([
+  ['原味', 'M263'],
+  ['咸', 'M264'],
+  ['咸味', 'M264'],
+  ['鹹', 'M264'],
+  ['鹹味', 'M264'],
+  ['红卤', 'M264'],
+  ['甜', 'M265'],
+  ['甜味', 'M265'],
+  ['辣', 'M266'],
+  ['麻辣', 'M266'],
+]);
+function specificTofu(name) {
+  if (tofuNames.has(name)) return tofuNames.get(name);
+  const dish = name.replace(/[()·]/g, '');
+  const found = dish.match(/^(.*?)(?:豆腐脑|豆腐花|豆花)(.*)$/);
+  if (found && !(found[1] && found[2])) return douhuaStyles.get(found[1] || found[2]);
+}
+let normalizedFoodIndex;
+function findFoodAlias(normalized) {
+  // Built on first use, after foods.js has loaded. The first match wins for a shared alias.
+  if (!normalizedFoodIndex) {
+    normalizedFoodIndex = new Map();
+    for (const [id, food] of libraryEntries) {
+      const aliases = (food.a || '').replace('tofu pudding', 'tofupudding').replace('tau fu fa', 'taufufa');
+      for (const word of [food.n, ...aliases.split(' ')]) {
+        const key = foodNameKey(word);
+        if (key && !normalizedFoodIndex.has(key)) normalizedFoodIndex.set(key, id);
+      }
+    }
+  }
+  return normalizedFoodIndex.get(normalized);
+}
 function foodLookup(text) {
   const name = text.trim();
   if (!name) return null;
@@ -8,10 +47,8 @@ function foodLookup(text) {
   const id =
     byName.get(name) ||
     (name === '照烧鸡排' ? 'C01' : null) ||
-    libraryEntries.find(
-      ([, f]) =>
-        foodNameKey(f.n) === normalized || f.a?.split(' ').some((a) => foodNameKey(a) === normalized),
-    )?.[0];
+    specificTofu(normalized) ||
+    findFoodAlias(normalized);
   return id ? { id, ...MealLibrary[id] } : null;
 }
 function foodOptions() {

@@ -1,7 +1,7 @@
 'use strict';
 // This URL is set at build time after the operator has configured the service.
 // Users cannot override it from a link, imported menu or local storage.
-const recognitionURL = "";
+const recognitionURL = "https://good-meals-vision-bjx2002.netlify.app/api/recognize";
 function hasVisionService() {
   return Boolean(recognitionURL && !window.OfflineData);
 }
@@ -10,7 +10,7 @@ function canUseVision(d = draft) {
 }
 function visionPrivacy() {
   return hasVisionService()
-    ? '默认只在本机识别。只有选择智谱并确认发送，当前照片才会压缩后经 Netlify 发给国内智谱开放平台。不会发送日记、备注或其他照片。'
+    ? '默认只在本机识别。只有选择智谱并确认发送，当前照片才会压缩后经 Netlify 发给国内智谱开放平台。停止等待无法撤回已发送的照片。不会发送日记、备注或其他照片。'
     : '照片不会上传。';
 }
 function clearVision(d = draft) {
@@ -21,10 +21,11 @@ function clearVision(d = draft) {
 }
 
 function visionFood(n) {
-  const saved = db.savedFoods.find(
-    (f) => f.scan === 'plate' && f.items?.length === 1 && foodNameKey(f.items[0].n) === foodNameKey(n),
-  );
   const ref = foodLookup(n);
+  const singles = db.savedFoods.filter((f) => f.scan === 'plate' && f.items?.length === 1);
+  const saved =
+    singles.find((f) => foodNameKey(f.items[0].n) === foodNameKey(n)) ||
+    (ref && singles.find((f) => f.items[0].id === ref.id));
   const item = saved ? mealClone(saved.items)[0] : ref ? libraryItem(ref.id) : freeItem(n);
   const exact = draft.items.some(
     (i) => (i.id && i.id === item.id) || foodNameKey(i.n) === foodNameKey(item.n),
@@ -37,7 +38,7 @@ function visionChoice(n, i) {
   const { item, badge } = visionFood(n);
   const different = foodNameKey(n) !== foodNameKey(item.n);
   return `<div class="vision-choice">
-    <button class="on" type="button" onclick="adoptFood(${i})">${esc(n)}${badge ? '<small>' + badge + '</small>' : ''}${different ? '<small class="vision-match">匹配到 ' + esc(item.n) + '</small>' : ''}</button>
+    <button class="on" type="button" ${badge === '已选' ? 'disabled' : ''} onclick="adoptFood(${i})">${esc(n)}${badge ? '<small>' + badge + '</small>' : ''}${different ? '<small class="vision-match">匹配到 ' + esc(item.n) + '</small>' : ''}</button>
     ${draft.items.length && badge !== '已选' ? `<button type="button" class="icon-btn" aria-label="另加${esc(n)}" onclick="adoptFood(${i},true)">${icon('plus')}</button>` : ''}</div>`;
 }
 function visionAlternatives() {
@@ -45,12 +46,27 @@ function visionAlternatives() {
   draft.vision.phase = 'done';
   renderScan();
 }
+
+function preferVision(enabled) {
+  draft.visionFirst = enabled;
+  $('localInfo').hidden = enabled;
+  $('visionInfo').hidden = !enabled;
+}
+function visionPreference() {
+  if (!hasVisionService() || draft.log || draft.fromShelf || draft.shelfOnly) return '';
+  return `<label class="vision-first"><input type="checkbox" ${draft.visionFirst ? 'checked' : ''} onchange="preferVision(this.checked)"><span>这次先用智谱识别<small>跳过本机模型加载，预览确认后才发图。</small></span></label>`;
+}
+function localAlternative() {
+  if (!canUseVision() || !draft.skippedLocal || ['busy', 'used'].includes(draft.vision?.phase)) return '';
+  const css = draft.vision?.phase === 'failed' ? 'on' : 'link';
+  return `<button type="button" class="${css} vision-local" onclick="reanalyze('retry')">改用本机识别</button>`;
+}
 function visionPanel() {
   if (!canUseVision()) return '';
   const v = draft.vision;
   const label = draft.mode === 'label';
   if (!v)
-    return `<button class="vision-start" type="button" onclick="askVision()">${icon('scan')}${label ? '用智谱再读一次' : '用智谱再认一次'}<small>可选</small></button>`;
+    return `<button class="vision-start" type="button" onclick="askVision()">${icon('scan')}${draft.skippedLocal ? '用智谱识别' : label ? '用智谱再读一次' : '用智谱再认一次'}<small>可选</small></button>`;
   const close = `<button type="button" class="link" onclick="dismissVision()">${v.phase === 'busy' ? '停止等待' : v.phase === 'confirm' ? '取消' : '收起'}</button>`;
   let body = '';
   if (v.phase === 'confirm')
@@ -92,7 +108,8 @@ function askVision() {
     if (inference?.active) endEngine();
     draft.stage = 'review';
     if (draft.mode === 'label') draft.items = [Nutrition.readLabel('').item];
-    draft.issue = '已暂停本机识别。也可以手动填写或重试。';
+    draft.issue = '';
+    draft.skippedLocal = true;
   }
   clearVision();
   draft.vision = { phase: 'confirm', source: draft.photo, mode: draft.mode };
@@ -153,10 +170,15 @@ async function sendVision() {
       signal: controller.signal,
     });
     if (!same()) return;
-    if (!r.ok)
-      throw Error(
-        r.status === 429 ? 'busy' : r.status === 504 ? 'timeout' : r.status === 422 ? 'image' : 'service',
-      );
+    if (!r.ok) {
+      const reason = await r.json().catch(() => null);
+      if (reason?.error === 'quota') throw Error('quota');
+      if (reason?.error === 'unreadable') throw Error('unreadable');
+      if (r.status === 429) throw Error('busy');
+      if (r.status === 504) throw Error('timeout');
+      if (r.status === 422) throw Error('image');
+      throw Error('service');
+    }
     const result = await r.json();
     if (!same()) return;
     if (d.mode === 'plate') {
@@ -179,18 +201,21 @@ async function sendVision() {
   } catch (error) {
     if (!same()) return;
     v.phase = 'failed';
-    v.message =
-      controller.signal.aborted || error.message === 'timeout'
-        ? '这次识别超时了。'
-        : error.message === 'busy'
-          ? '使用的人有点多，稍后再试。'
-          : error.message === 'none'
-            ? '智谱没认清食物，可以框选后再试。'
-            : error.message === 'label'
-              ? '没读到可靠的能量和单位，请拍清表头和能量行。'
-              : ['jpeg', 'image', 'size'].includes(error.message)
-                ? '请换张更清晰的照片。'
-                : '智谱暂时连不上，可继续使用本机识别。';
+    const failures = {
+      timeout: '这次识别超时了。',
+      busy: '智谱免费模型正忙，可以稍后再试。',
+      quota: '智谱暂时没有可用额度，请先用本机识别。',
+      unreadable: '智谱这次的回答没读清，请核对照片后再试。',
+      none: '智谱没认清食物，可以框选后再试。',
+      label: '没读到可靠的能量和单位，请拍清表头和能量行。',
+      jpeg: '请换张更清晰的照片。',
+      image: '请换张更清晰的照片。',
+      size: '请框选食物或表格后再试。',
+    };
+    const reason = controller.signal.aborted ? 'timeout' : error.message;
+    v.message = Object.prototype.hasOwnProperty.call(failures, reason)
+      ? failures[reason]
+      : '智谱暂时连不上，可继续使用本机识别。';
   } finally {
     clearTimeout(timer);
     if (d.vision === v && v.phase === 'busy') clearVision(d);
@@ -213,6 +238,7 @@ function adoptLabel() {
   const originalName = d.items[0]?.n?.trim();
   handleLabel(v.raw);
   d.items[0].n = originalName || v.name || '';
+  d.skippedLocal = false;
   v.phase = 'used';
   renderScan();
 }
@@ -228,7 +254,7 @@ function adoptFood(index, append = false) {
   )
     return;
   const { item, newFood, saved, badge } = visionFood(v.names[index]);
-  if (append && badge === '已选') return;
+  if (badge === '已选') return;
   if (append || !d.items.length) d.items.push(item);
   else {
     d.items[0] = item;
@@ -240,6 +266,7 @@ function adoptFood(index, append = false) {
   d.search = false;
   d.weak = false;
   v.phase = 'used';
+  d.skippedLocal = false;
   v.newFood = newFood;
   v.saved = saved;
   renderScan();

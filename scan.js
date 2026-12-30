@@ -141,12 +141,14 @@ function openScan(mode, log, source, saveOnly = false) {
   }
 }
 function backToInput() {
+  stopLearning(draft);
   clearVision();
   if (draft?.adding) return stopExtra();
   stopStream();
   if (inference?.active) endEngine();
   draft.token++;
   draft.stage = 'input';
+  draft.visionFirst = draft.skippedLocal = false;
   draft.issue = '';
   draft.photo = null;
   draft.original = null;
@@ -256,13 +258,14 @@ function inputPanel() {
       <div class="actions"><button class="dark" onclick="launchCamera()">${icon('camera')}拍照</button><button class="white" onclick="$('album').click()">${icon('image')}从相册选</button></div>
       <small class="drag-text">也可以把照片拖到这里，或直接粘贴</small>
     </div>
+    ${visionPreference()}
     ${draft.issue ? `<p class="notice" role="alert">${esc(draft.issue)}</p>` : ''}
     <div class="row alternatives"><button class="link" onclick="trySample()"><span class="tiny-sample ${plate ? 'mini-plate' : 'mini-label'}" aria-hidden="true"></span>试试${plate ? '饭菜' : '营养表'}示例</button>
       <button class="link" onclick="manualScan()">${icon('pen')}${plate ? '手动选食物' : '手动填标签'}</button></div>
     ${!plate ? `<details><summary>粘贴营养表文字</summary><textarea aria-label="营养表文字" id="pasteNutrition" maxlength="5000" placeholder="每 100 克&#10;能量 2150 千焦"></textarea><button class="on" onclick="readTextLabel()">读取文字</button></details>` : ''}
     ${shelfLink(draft.mode)}
     ${/MicroMessenger|QQ\//i.test(navigator.userAgent)?'<p class="muted">若无法拍照，可从相册选择，或用右上角菜单在系统浏览器打开。</p>':''}
-    <div class="hint">${icon('lock')}<span>${hasVisionService() ? '默认本机识别。选用智谱前会再确认。' : '照片不上传。'}${window.OfflineData ? '离线识别，无需联网。' : '首次识别会自动加载约 ' + (plate ? '36' : '18') + ' MB，建议使用 Wi-Fi。'}</span></div>
+    <div class="hint">${icon('lock')}<span id="localInfo" ${draft.visionFirst ? 'hidden' : ''}>${hasVisionService() ? '默认只在本机识别，不上传照片。' : '照片不上传。'}${window.OfflineData ? '离线识别，无需联网。' : '首次识别会自动加载约 ' + (plate ? '36' : '18') + ' MB，建议使用 Wi-Fi。'}</span>${hasVisionService() ? `<span id="visionInfo" ${draft.visionFirst ? '' : 'hidden'}>这次可以不加载本机模型。确认后会把当前照片的压缩图经 Netlify 发给国内智谱。</span>` : ''}</div>
   </div>`;
 }
 async function launchCamera() {
@@ -376,6 +379,7 @@ function updateProgress(stage, done, total) {
       : '照片只在本机处理';
 }
 async function beginAnalysis(canvas, keepOriginal = false) {
+  stopLearning(draft);
   clearVision();
   const current = draft;
   const originalName =
@@ -408,7 +412,12 @@ async function beginAnalysis(canvas, keepOriginal = false) {
     turned: false,
     search: false,
     openIndex: -1,
+    skippedLocal: false,
   });
+  if (current.visionFirst && !keepOriginal && canUseVision(current)) {
+    current.visionFirst = false;
+    return askVision();
+  }
   renderScan();
   try {
     const result = await analyzePhoto(canvas, current.mode, (...args) => {
@@ -463,6 +472,7 @@ function handleLabel(raw) {
   else if (!read.bases.length) draft.issue = '没读清表头。请核对是每 100 克、每份还是每包。';
 }
 function reanalyze(action) {
+  stopLearning(draft);
   clearVision();
   if (action === 'crop') {
     draft.stage = 'crop';
@@ -598,6 +608,7 @@ function reviewPanel() {
     ${picture}
     <div class="review-details">
       ${visionPanel()}
+      ${localAlternative()}
       ${!locked && !photo && !draft.fromShelf ? `<button class="link retake" onclick="backToInput()">${icon('camera')}改用照片</button>` : ''}
       ${draft.fromShelf ? `<p class="food-origin">${icon('shelf')}${draft.shelfOnly ? '只保存常吃食物，不改动日记。' : '来自我的食物，按这次吃的量调整。'}</p>` : ''}
       ${
