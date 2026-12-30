@@ -4,7 +4,6 @@ const all = () => db.user.concat(base);
 const get = (id) => all().find((x) => x.id === id);
 const val = (id) => $(id).value.trim();
 const icon = (id) => `<svg class="ico" aria-hidden="true"><use href="#${id}"/></svg>`;
-const photos = ['C01', 'C02', 'C03', 'C04', 'C05', 'C06', 'B02', 'P01', 'F04'];
 const pageKeys = ['menu', 'favorites', 'order', 'diary', 'foods'];
 const meals = ['早餐', '午餐', '晚餐', '加餐'];
 const mealDefault = () => {
@@ -80,6 +79,7 @@ function pop(title, b) {
     if (el.nextElementSibling?.id) el.htmlFor = el.nextElementSibling.id;
 }
 function closePop() {
+  if (dishEditor) dishEditor = null;
   $('modal').close();
 }
 function go(p, updateURL = true) {
@@ -105,6 +105,12 @@ function openCameraLink() {
 }
 function startKitchen() {
   readDB();
+  $('modal').addEventListener('close', () => {
+    if (!$('modal').open) {
+      dishEditor = null;
+      $('modal').replaceChildren();
+    }
+  });
   page = Math.max(0, pageKeys.indexOf(location.hash.slice(1)));
   render();
   window.addEventListener('hashchange', () => {
@@ -147,7 +153,7 @@ function render() {
     <button class="shuffle" onclick="randomDish()">${icon('die')}帮我选一道</button>
     </div>
     <div class="tools" aria-label="菜品筛选">${['全部', ...cats, '自创菜', '已评分'].map((x, i) => `<button aria-pressed="${cat === i - 1}" class="${cat === i - 1 ? 'on' : ''}" onclick="setCategory(${i - 1})">${x}</button>`).join('')}</div>
-    <div id="cards"></div>`;
+    ${photoNote(true)}<div id="cards"></div>`;
   cards();
 }
 function setCategory(next) {
@@ -192,26 +198,28 @@ function cards() {
     .slice(0, 4);
   const other = m.filter((d) => !pics.includes(d));
   $('cards').innerHTML =
-    (pics.length ? '<div class="grid">' + pics.map((d) => card(d, true)).join('') + '</div>' : '') +
-    '<div class="list">' +
-    other.map((d) => card(d, false)).join('') +
-    '</div>' +
+    (m.length
+      ? `<div class="${compactMenu ? 'list' : 'grid'}">${pics
+          .concat(other)
+          .map((d, i) => card(d, !compactMenu, i < 4))
+          .join('')}</div>`
+      : '') +
     (!m.length
       ? `<div class="empty"><p>${q ? '没找到这道菜，试试其他名字。' : page ? '还没有收藏。点一下爱心，喜欢的菜就会保存在这里。' : cat === 6 ? '把你的拿手菜也加到菜单吧。' : cat === 7 ? '给尝过的菜打个分，下次复热时就有参考了。' : '这个分类里还没有菜。'}</p><button class="on" onclick="${cat === 6 ? 'edit()' : 'go(0)'}">${cat === 6 ? '添加新菜' : '查看全部菜品'}</button></div>`
       : '');
+  loadDishPhotos();
 }
-function card(d, pic) {
-  const i = photos.indexOf(d.id),
-    id = d.id,
+function card(d, pic, eager = false) {
+  const id = d.id,
     r = db.reviews[id]?.score,
     l = db.fav.includes(id),
     b = db.basket[id];
   const heart = `<button class="fav icon-btn ${l ? 'love' : ''}" aria-pressed="${l}" aria-label="收藏${esc(d.n)}" onclick="favorite('${id}')">${icon('heart')}</button>`;
   const addBtn = `<button class="plus icon-btn ${b ? 'pick' : ''}" aria-label="点一份${esc(d.n)}" onclick="add('${id}')">${b || icon('plus')}</button>`;
-  const title = `<div class="dish-copy"><button class="name" onclick="detail('${id}')">${esc(d.n)}</button><small>${esc(d.a || cats[d.c])}${r ? ' · ★ ' + r + '/10' : ''}</small></div>`;
+  const title = `<div class="dish-copy"><button class="name" onclick="detail('${id}')">${esc(d.n)}</button><small>${dishCaption(d)}${r ? ' · ★ ' + r + '/10' : ''}</small></div>`;
   return pic
-    ? `<article class="card">${heart}<button class="pic" aria-label="查看${esc(d.n)}" style="--bg:${['#f5e6c9', '#e3ecdd', '#fce3cf', '#e1ecdb', '#feeace', '#f8e9cd', '#f9dfcf', '#f5dfd3', '#dfece6'][i]};--pos:${(i % 3) * 50}% ${Math.floor(i / 3) * 50}%" onclick="detail('${id}')"><span class="dish"></span></button><div class="body row">${title}${addBtn}</div></article>`
-    : `<article class="line">${title}<span class="tag">${cats[d.c]}</span>${heart}${addBtn}</article>`;
+    ? `<article class="card">${heart}${dishPicture(d, 'tile', eager)}<div class="body row">${title}${addBtn}</div></article>`
+    : `<article class="line">${dishPicture(d, 'thumb', eager)}${title}<span class="tag">${cats[d.c]}</span>${heart}${addBtn}</article>`;
 }
 function favorite(id) {
   db.fav = db.fav.includes(id) ? db.fav.filter((x) => x !== id) : [id, ...db.fav];
@@ -310,10 +318,11 @@ function about() {
   pop(
     '估算与隐私说明',
     `<div class="about">
-    <h3>照片留在哪里？</h3><p>识别在设备上运行。${window.OfflineData ? '模型已内置，无需联网。' : '首次识别时浏览器会自动加载并缓存模型，无需安装应用。'}照片不会上传。保存日记或常吃食物时可以选择保留一张小图，原图不会保存。</p>
+    <h3>照片留在哪里？</h3><p>本机识别在设备上运行。${window.OfflineData ? '模型已内置，无需联网。' : '首次识别时浏览器会自动加载并缓存模型，无需安装应用。'}${visionPrivacy()}保存日记或常吃食物时可以选择保留一张小图，原图不会保存。</p>
     <p>「我的食物」自动整理吃过的饭菜和零食。单独存为常吃的食物会保留名称、份量、营养数据和你选中的缩略图。删除日记不会删除常吃，移除常吃也不影响已有日记。</p>
     <p>日记、收藏、评价和热量偏好只在当前浏览器中。共用浏览器的人也能看到。清除网站数据、使用无痕窗口、换设备或移动离线文件可能导致记录丢失。</p>
     <p>勾选拍照提醒后，会随本次保存的日记或常吃食物在本机保留用于比对的照片特征。相似照片只会提示，由你决定是否采用。编辑时取消勾选并保存，或删除对应记录，就会移除这组特征。</p>
+    <h3>菜品和配菜</h3><p>菜单图片仅供参考，搭配建议可根据当天的食材调整，也可能使用冷冻蔬菜。自创菜的照片仅在当前浏览器保存，导出菜单时不包含照片。</p>
     <h3>热量怎么来的？</h3>
     <p>单张照片不能直接称重。食物名称来自图像匹配，克数按常见份量预填。按实际吃下的可食部分调整，留意生熟、骨头、酱料和用油。组合菜采用示例配方，可能使用相近食材替代。</p>
     <p>营养表由文字识别读取，需核对标示单位、食用份量和小数点。按 1 千卡 = 4.184 千焦换算，优先使用标签已标出的千卡数。数值仅供日常记录参考。</p>

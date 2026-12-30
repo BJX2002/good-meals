@@ -4,7 +4,14 @@ const byName = new Map(libraryEntries.map(([id, f]) => [f.n, id]));
 function foodLookup(text) {
   const name = text.trim();
   if (!name) return null;
-  const id = byName.get(name) || libraryEntries.find(([, f]) => f.a?.split(' ').includes(name))?.[0];
+  const normalized = foodNameKey(name);
+  const id =
+    byName.get(name) ||
+    (name === '照烧鸡排' ? 'C01' : null) ||
+    libraryEntries.find(
+      ([, f]) =>
+        foodNameKey(f.n) === normalized || f.a?.split(' ').some((a) => foodNameKey(a) === normalized),
+    )?.[0];
   return id ? { id, ...MealLibrary[id] } : null;
 }
 function foodOptions() {

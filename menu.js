@@ -125,9 +125,10 @@ function detail(id) {
     r = db.reviews[id] || {};
   pop(
     d.n,
-    `<p>${cats[d.c]} · ${esc(d.a)} </p><div class="box">预计冷冻表现　<span class="star">${'★'.repeat(d.f) + '☆'.repeat(5 - d.f)}</span><br><small>${d.f <= 2 ? '建议现做，复热容易影响口感。' : d.f === 3 ? '建议先冻一份试试口感。' : '适合尝试分装冷冻。'} 仅供参考</small></div><p style="white-space:pre-wrap">${esc(d.note || '默认不加葱类和香菜。使用现成酱料时请核对配料表。')}</p><div class="row"><button class="on" onclick="closePop();add('${id}')">＋ 点这道</button><button class="on" onclick="record('${id}')">记一餐</button>${id.startsWith('U') ? `<button onclick="edit('${id}')">编辑</button>` : ''}</div>
+    `${dishPicture(d, 'detail')}${photoNote()}<p class="detail-caption">${cats[d.c]} · ${dishCaption(d)}</p><div class="box">预计冷冻表现　<span class="star">${'★'.repeat(d.f) + '☆'.repeat(5 - d.f)}</span><br><small>${d.f <= 2 ? '建议现做，复热容易影响口感。' : d.f === 3 ? '建议先冻一份试试口感。' : '适合尝试分装冷冻。'} 仅供参考</small></div><p style="white-space:pre-wrap">${esc(d.note || '默认不加葱类和香菜。使用现成酱料时请核对配料表。')}</p><div class="row"><button class="on" onclick="closePop();add('${id}')">＋ 点这道</button><button class="on" onclick="record('${id}')">记一餐</button>${id.startsWith('U') ? `<button onclick="edit('${id}')">编辑</button>` : ''}</div>
 <form onsubmit="event.preventDefault();review('${id}')"><label>我的复热评分 · 10 分制</label><select id="score" aria-label="复热评分"><option value="">还没试过</option>${Array.from({ length: 10 }, (_, j) => `<option ${r.score == 10 - j ? 'selected' : ''} value="${10 - j}">${10 - j} 分</option>`).join('')}</select><label>试吃笔记</label><textarea id="taste" placeholder="冻了几天？复热后会出水吗？">${esc(r.note)}</textarea><button class="dark">保存评价</button></form>`,
   );
+  loadDishPhotos($('modal'));
 }
 function review(id) {
   db.reviews[id] = { score: +val('score'), note: val('taste') };
@@ -139,10 +140,11 @@ function edit(id) {
   let d = get(id) || {};
   pop(
     id ? '编辑菜品' : '添加新菜',
-    `<form onsubmit="event.preventDefault();storeDish('${id || ''}')"><label>菜名</label><input id="dishName" aria-label="菜名" maxlength="60" required value="${esc(d.n)}"><label>分类</label><select id="category" aria-label="分类">${cats.map((x, i) => `<option value="${i}" ${i === d.c ? 'selected' : ''}>${x}</option>`).join('')}</select><label>配菜或用时</label><input id="side" value="${esc(d.a)}" placeholder="例如 杏鲍菇、四季豆"><label>预计冷冻表现</label><select id="freeze" aria-label="预计冷冻表现">${[5, 4, 3, 2, 1].map((i) => `<option value="${i}" ${(d.f || 3) === i ? 'selected' : ''}>${'★'.repeat(i)}</option>`).join('')}</select><label>食材与做法</label><textarea id="recipe" placeholder="写下你的独家配方…">${esc(d.note)}</textarea><div class="row"><button class="dark">保存菜品</button>${id ? `<button class="warn" type="button" onclick="removeDish('${id}')">删除此菜</button>` : ''}</div></form>`,
+    `<form onsubmit="event.preventDefault();storeDish('${id || ''}')"><label>菜名</label><input id="dishName" aria-label="菜名" maxlength="60" required value="${esc(d.n)}">${dishEditorFields(d)}<label>分类</label><select id="category" aria-label="分类">${cats.map((x, i) => `<option value="${i}" ${i === d.c ? 'selected' : ''}>${x}</option>`).join('')}</select><label>建议搭配或用时</label><input id="side" value="${esc(d.a)}" placeholder="例如 杏鲍菇、四季豆"><label>预计冷冻表现</label><select id="freeze" aria-label="预计冷冻表现">${[5, 4, 3, 2, 1].map((i) => `<option value="${i}" ${(d.f || 3) === i ? 'selected' : ''}>${'★'.repeat(i)}</option>`).join('')}</select><label>食材与做法</label><textarea id="recipe" placeholder="写下你的独家配方…">${esc(d.note)}</textarea><div class="row"><button id="dishSave" class="dark">保存菜品</button>${id ? `<button class="warn" type="button" onclick="removeDish('${id}')">删除此菜</button>` : ''}</div></form>`,
   );
+  loadDishPhotos($('modal'));
 }
-function storeDish(id) {
+async function storeDish(id) {
   let n = val('dishName');
   if (!n) return;
   let d = {
@@ -153,27 +155,42 @@ function storeDish(id) {
     note: val('recipe'),
     f: +val('freeze'),
   };
-  db.user = [d, ...db.user.filter((x) => x.id !== id)];
+  if (!(await saveDishWithPhoto(d, dishEditor))) return;
   closePop();
   go(0);
   cat = 6;
-  save();
+  render();
   msg('菜品已保存');
 }
 function removeDish(id) {
   if (!confirm('删除这道菜及其评价？已记的日记会保留。')) return;
+  const cover = get(id)?.cover;
+  const prev = {
+    user: db.user,
+    fav: db.fav,
+    basket: { ...db.basket },
+    reviews: { ...db.reviews },
+    energy: { ...db.energy },
+  };
   db.user = db.user.filter((x) => x.id !== id);
   db.fav = db.fav.filter((i) => i !== id);
   delete db.basket[id];
   delete db.reviews[id];
   delete db.energy[id];
+  if (!persist()) {
+    Object.assign(db, prev);
+    alert('没能删除，请刷新后再试。');
+    return;
+  }
+  if (cover) photoStore('delete', cover).catch(() => {});
   closePop();
-  save();
+  render();
 }
 function order() {
-  let items = Object.keys(db.basket);
+  let items = Object.keys(db.basket).filter((id) => get(id));
   $('content').innerHTML =
-    `<h2>点菜单</h2><p class="muted">只复制菜名、份数和点菜备注。不会附上日记、评分或热量。</p><div class="box">${items.length ? items.map((id) => `<div class="row"><b>${esc(get(id).n)}</b><div class="sub"><button aria-label="减少一份" onclick="add('${id}',-1)">−</button>${db.basket[id]}<button aria-label="增加一份" onclick="add('${id}')">＋</button></div></div>`).join('') + `<label>点菜备注</label><textarea id="request" placeholder="例如 周六午饭，少辣，不加葱和香菜" oninput="db.request=this.value">${esc(db.request)}</textarea><div class="row wrap"><button class="dark" onclick="copyOrder()">复制点菜单</button><button onclick="if(confirm('清空点菜单？')){db.basket={};db.request='';save()}">清空</button></div>` : '点菜单还是空的，去菜单选几道喜欢的菜吧。'}</div><button class="on" onclick="go(0)">继续选菜</button><div class="box"><h3>分享自创菜</h3><p class="muted">导出菜名、分类、配菜和预计冷冻表现。私人做法、日记和评价不导出。对方在自己的页面导入即可。</p><button class="on" onclick="exportMenu()">导出菜单</button><label>导入菜单文件</label><input type="file" accept=".json" onchange="importMenu(this.files[0])"></div>`;
+    `<h2>点菜单</h2>${items.length ? photoNote() : ''}<p class="muted">只复制菜名、份数和点菜备注。不会附上日记、评分或热量。</p><div class="box">${items.length ? items.map((id) => `<div class="row chosen-dish">${dishPicture(get(id), 'thumb')}<b>${esc(get(id).n)}</b><div class="sub"><button aria-label="减少一份" onclick="add('${id}',-1)">−</button>${db.basket[id]}<button aria-label="增加一份" onclick="add('${id}')">＋</button></div></div>`).join('') + `<label>点菜备注</label><textarea id="request" placeholder="有忌口或希望搭配的蔬菜，可以写在这里" oninput="db.request=this.value">${esc(db.request)}</textarea><div class="row wrap"><button class="dark" onclick="copyOrder()">复制点菜单</button><button onclick="if(confirm('清空点菜单？')){db.basket={};db.request='';save()}">清空</button></div>` : '点菜单还是空的，去菜单选几道喜欢的菜吧。'}</div><button class="on" onclick="go(0)">继续选菜</button><div class="box"><h3>分享自创菜</h3><p class="muted">导出菜名、分类、配菜和预计冷冻表现。照片、私人做法、日记和评价不导出。对方在自己的页面导入即可。</p><button class="on" onclick="exportMenu()">导出菜单</button><label>导入菜单文件</label><input type="file" accept=".json" onchange="importMenu(this.files[0])"></div>`;
+  loadDishPhotos();
 }
 async function copyOrder() {
   let t =

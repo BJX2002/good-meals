@@ -1,0 +1,112 @@
+.vision-start,
+.vision-box {
+  border: 1px solid #cddfcc;
+  border-radius: 15px;
+  padding: 0.78rem 0.9rem;
+  margin: 0.14rem 0 0.82rem;
+  background: #f3f8ef;
+  color: var(--green);
+  width: 100%;
+}
+.vision-start {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 42px;
+  font-size: 0.93rem;
+  justify-content: flex-start;
+  font-weight: 700;
+}
+.vision-start:hover {
+  background: #e5f2df;
+}
+.vision-start small {
+  margin-left: auto;
+  color: #4d7154;
+  font-weight: 500;
+}
+.vision-box {
+  font-size: 0.92rem;
+  line-height: 1.65;
+  text-align: left;
+}
+.vision-box p {
+  font-size: 0.87rem;
+  margin: 0.25rem 0 0.6rem;
+  color: #425c4b;
+}
+.vision-box p:last-child {
+  margin-bottom: 0;
+}
+.vision-actions,
+.vision-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  justify-content: space-between;
+}
+.vision-box button {
+  font-size: 0.9rem;
+  min-height: 38px;
+  padding: 0.45rem 0.93rem;
+}
+.vision-box .link {
+  padding: 0.2rem 0.32rem;
+  min-height: 32px;
+}
+.vision-choice + .vision-choice {
+  margin-top: 0.35rem;
+}
+.vision-choice .on {
+  flex: 1;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+  background: white;
+}
+.vision-choice small {
+  display: inline-block;
+  margin-left: 0.5rem;
+  font-weight: 500;
+}
+.vision-box .icon-btn {
+  padding: 0.35rem;
+  background: #fff;
+  flex: none;
+}
+.vision-box pre {
+  max-height: 9rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0.6rem 0;
+  background: white;
+  padding: 0.6rem;
+  border-radius: 10px;
+}
+.progress-area button.vision-shortcut {
+  margin-top: 0.1rem;
+  min-height: 36px;
+  font-size: 0.86rem;
+  text-decoration: underline;
+}
+.vision-choice .vision-match {
+  display: block;
+  margin: 0;
+  font-size: 0.8rem;
+}
+.vision-choice .on {
+  display: block;
+  border-radius: 14px;
+  line-height: 1.5;
+}
+.vision-choice .on small {
+  white-space: nowrap;
+}
+.vision-choice .on .vision-match {
+  white-space: normal;
+  color: #577060;
+}
+.vision-box {
+  scroll-margin-block: 0.65rem;
+}

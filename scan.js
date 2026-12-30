@@ -69,6 +69,7 @@ function initScan() {
     closeScan();
   });
   window.addEventListener('pagehide', () => {
+    clearVision();
     stopStream();
     endEngine();
   });
@@ -105,6 +106,7 @@ function stopStream() {
 }
 function closeScan() {
   if (!draft) return;
+  clearVision();
   stopStream();
   draft.token++;
   if (inference?.active) endEngine();
@@ -139,6 +141,7 @@ function openScan(mode, log, source, saveOnly = false) {
   }
 }
 function backToInput() {
+  clearVision();
   if (draft?.adding) return stopExtra();
   stopStream();
   if (inference?.active) endEngine();
@@ -166,6 +169,7 @@ function backToInput() {
 }
 function switchMode(mode) {
   if (mode === draft.mode) return;
+  clearVision();
   const { day, meal, note } = draft;
   draft = { ...defaultDraft(mode), day, meal, note };
   renderScan();
@@ -212,7 +216,7 @@ function renderScan() {
     body = `<div class="shoot"><video autoplay playsinline muted id="feed"></video><p>${plate ? '将食物放在画面中央。' : '靠近标签，让表头、单位和能量行都清晰可见。'}</p><div class="row"><button class="on" onclick="backToInput()">取消</button><button class="dark" onclick="shutter()">${icon('camera')}拍下照片</button></div></div>`;
   if (stage === 'working')
     body = `<div class="progress-photo" id="previewFrame"></div><div class="progress-area"><strong id="scanStatus" role="status">正在处理图片…</strong><progress id="loading" max="100"></progress><span class="muted" id="loadNote">照片只在本机处理</span>
-    <div class="actions"><button class="on" onclick="backToInput()">取消识别</button>${draft.adding ? '' : '<button class="link" onclick="manualScan()">直接填写</button>'}</div></div>`;
+    <div class="actions"><button class="on" onclick="backToInput()">取消识别</button>${draft.adding ? '' : '<button class="link" onclick="manualScan()">直接填写</button>'}</div>${canUseVision() ? '<button class="link vision-shortcut" type="button" onclick="askVision()">改用智谱识别</button>' : ''}</div>`;
   if (stage === 'review') body = reviewPanel();
   if (stage === 'crop') body = cropPanel();
   dialog.innerHTML = `<div class="row scan-head"><h2 id="scanTitle">${title}</h2><div class="sub">${review ? eyeButton('scanEnergy()') : ''}<button type="button" class="icon-btn" aria-label="${draft.adding ? '返回这一餐' : '关闭拍照记录'}" onclick="${draft.adding ? 'stopExtra()' : 'closeScan()'}">${icon('close')}</button></div></div>
@@ -258,7 +262,7 @@ function inputPanel() {
     ${!plate ? `<details><summary>粘贴营养表文字</summary><textarea aria-label="营养表文字" id="pasteNutrition" maxlength="5000" placeholder="每 100 克&#10;能量 2150 千焦"></textarea><button class="on" onclick="readTextLabel()">读取文字</button></details>` : ''}
     ${shelfLink(draft.mode)}
     ${/MicroMessenger|QQ\//i.test(navigator.userAgent)?'<p class="muted">若无法拍照，可从相册选择，或用右上角菜单在系统浏览器打开。</p>':''}
-    <div class="hint">${icon('lock')}<span>照片不上传。${window.OfflineData ? '离线识别，无需联网。' : '首次识别会自动加载约 ' + (plate ? '36' : '18') + ' MB，建议使用 Wi-Fi。'}</span></div>
+    <div class="hint">${icon('lock')}<span>${hasVisionService() ? '默认本机识别。选用智谱前会再确认。' : '照片不上传。'}${window.OfflineData ? '离线识别，无需联网。' : '首次识别会自动加载约 ' + (plate ? '36' : '18') + ' MB，建议使用 Wi-Fi。'}</span></div>
   </div>`;
 }
 async function launchCamera() {
@@ -332,6 +336,7 @@ function readTextLabel() {
   renderScan();
 }
 function manualScan() {
+  clearVision();
   draft.token++;
   if (inference?.active) endEngine();
   draft.stage = 'review';
@@ -371,6 +376,7 @@ function updateProgress(stage, done, total) {
       : '照片只在本机处理';
 }
 async function beginAnalysis(canvas, keepOriginal = false) {
+  clearVision();
   const current = draft;
   const originalName =
     keepOriginal && current.mode === 'label' && current.items[0]?.origin === 'label'
@@ -457,6 +463,7 @@ function handleLabel(raw) {
   else if (!read.bases.length) draft.issue = '没读清表头。请核对是每 100 克、每份还是每包。';
 }
 function reanalyze(action) {
+  clearVision();
   if (action === 'crop') {
     draft.stage = 'crop';
     renderScan();
@@ -590,6 +597,7 @@ function reviewPanel() {
   return `<div class="review-layout">
     ${picture}
     <div class="review-details">
+      ${visionPanel()}
       ${!locked && !photo && !draft.fromShelf ? `<button class="link retake" onclick="backToInput()">${icon('camera')}改用照片</button>` : ''}
       ${draft.fromShelf ? `<p class="food-origin">${icon('shelf')}${draft.shelfOnly ? '只保存常吃食物，不改动日记。' : '来自我的食物，按这次吃的量调整。'}</p>` : ''}
       ${

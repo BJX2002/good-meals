@@ -115,6 +115,7 @@ function restorePlate() {
 // "Recognise another" is transactional. Cancelling, a failed crop or a duplicate
 // suggestion never discards the quantities already checked on the main photo.
 function startExtra() {
+  clearVision();
   draft.adding = true;
   draft.tile = null;
   draft.stage = 'crop';
